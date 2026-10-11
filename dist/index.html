@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3eddf"><meta name="description" content="An unhurried chess puzzle retreat. Beautiful pieces, curious positions, and one delightful little discovery after another.">
+  <title>The Grand Gambit — A Chess Puzzle Retreat</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="topline"></div>
+  <header class="masthead">
+    <a class="wordmark" href="./" aria-label="The Grand Gambit home"><span class="brand-mark" aria-hidden="true">♞</span><span>THE GRAND<br>GAMBIT<span class="wordmark-star">✳</span></span></a>
+    <nav aria-label="Main navigation"><button class="nav-link active" aria-current="page">The playing room</button><button class="nav-link" id="guestbook-open">Your guestbook</button></nav>
+    <div class="header-actions"><button class="icon-button sound-button" id="sound-toggle" aria-label="Turn sound on" aria-pressed="false"></button><span class="header-rule"></span><button class="nav-link" id="guide-open">How to play <span class="small-arrow">↗</span></button></div>
+  </header>
+  <main>
+    <section class="introduction" aria-labelledby="page-title">
+      <div class="intro-rule"><span></span><p>THE ZUBROWKA CHESS SOCIETY</p><span></span></div>
+      <h1 id="page-title">The Grand Gambit<span class="title-flower" aria-hidden="true">✳</span></h1>
+      <p class="subtitle">A little intrigue. A quiet triumph. <em>Then, another.</em></p>
+    </section>
+    <section class="playing-room" aria-label="Chess puzzle playing room">
+      <aside class="left-wing">
+        <div class="room-card">
+          <div class="card-ornament" aria-hidden="true">✦</div>
+          <p class="eyebrow">SUITE No. 1932</p>
+          <h2>The Royal<br>Playing Room.</h2>
+          <p class="card-description">A private table. A perfect view.<br>Your next move awaits.</p>
+          <div class="card-divider"><span>◆</span></div>
+          <label class="eyebrow difficulty-label" for="difficulty">CHOOSE YOUR PACE</label>
+          <div class="select-wrap"><select id="difficulty" aria-label="Puzzle difficulty"><option value="gentle">A gentle stroll</option><option value="classic" selected>A little intrigue</option><option value="grand">The grand challenge</option></select><span aria-hidden="true">⌄</span></div>
+          <p class="pace-description" id="pace-description">A satisfying spot of calculation.</p>
+          <div class="auto-setting"><span>Keep them coming</span><button id="auto-toggle" class="toggle on" role="switch" aria-checked="true" aria-label="Automatically advance to the next puzzle"><span></span></button></div>
+          <p class="auto-caption">The next puzzle arrives on its own.</p>
+        </div>
+        <div class="session-stats" aria-label="Your progress"><div><span class="stat-number" id="solved-count">0</span><span class="eyebrow">SOLVED</span></div><span class="stats-divider"></span><div><span class="stat-number streak-number"><svg width="14" height="21" viewBox="0 0 18 24" fill="none" aria-hidden="true"><path d="M10 1C14 9 2 9 5 16c-1-1-2-2-2-4C-3 23 18 29 17 15c-1-4-3-5-3-5 0 5-5 4-4 1 1-3 2-6 0-10Z" fill="currentColor"/></svg><span id="streak-count">0</span></span><span class="eyebrow">IN A ROW</span></div></div>
+        <p class="saved-note"><span aria-hidden="true">✧</span> Your stay is saved as you play.</p>
+      </aside>
+      <div class="board-column">
+        <div class="board-topline"><div class="turn-label"><span class="turn-token" id="turn-token"></span><span id="turn-text">White to play</span></div><span class="puzzle-label" id="puzzle-label">PUZZLE No. 001</span></div>
+        <div class="chess-table" id="chess-table">
+          <div class="corner corner-tl"></div><div class="corner corner-tr"></div><div class="corner corner-bl"></div><div class="corner corner-br"></div>
+          <div class="ranks" id="ranks" aria-hidden="true"></div>
+          <div class="board" id="board" role="group" aria-label="Chess board. Select a piece, then a destination square."><div class="loading-board">Preparing your table…</div></div>
+          <div class="files" id="files" aria-hidden="true"></div>
+          <div class="board-transition" id="board-transition" aria-hidden="true"><span>✦</span></div>
+        </div>
+        <div class="table-shadow"></div>
+        <div class="board-toolbar"><button class="board-caption" id="set-open" title="Inspect the 3D chess set">THE ROYAL SET <span>•</span> IVORY & PLUM <span>↗</span></button><button id="flip-board" class="text-icon-button" aria-label="Flip board" title="Flip board (F)"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 8h13l-4-4M19 16H6l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Flip board</span></button></div>
+      </div>
+      <aside class="right-wing">
+        <div class="concierge-heading"><span class="small-diamond" aria-hidden="true">◆</span><p class="eyebrow">A NOTE FROM THE CONCIERGE</p></div>
+        <div class="puzzle-note" id="puzzle-note"><p class="note-number" id="note-number">No. 001</p><h2 id="status-title">Find the<br>beautiful move.</h2><p id="status-description">Every position has a possibility. Find the strongest continuation.</p><div class="difficulty-tag"><span class="difficulty-dots" id="difficulty-dots">● ● ○</span><span id="rating-label">A LITTLE INTRIGUE</span></div></div>
+        <div class="move-receipt" id="move-receipt" hidden><p class="eyebrow">THE CONTINUATION</p><div id="move-list"></div></div>
+        <div class="feedback" id="feedback" role="status" aria-live="polite"><span class="feedback-symbol" aria-hidden="true">◇</span><span id="feedback-text">Select a piece to begin.</span></div>
+        <div class="puzzle-actions"><button class="primary-button" id="hint-button"><span class="hint-icon" aria-hidden="true">✧</span><span id="hint-label">A small hint</span><kbd>H</kbd></button><button class="primary-button next-button" id="next-button" hidden>Another little intrigue <span>→</span></button><button class="secondary-button" id="skip-button">Try another puzzle <span aria-hidden="true">→</span></button><button class="secondary-button" id="solution-button">Show me the solution</button><button class="secondary-button" id="replay-button" hidden>Play this one again <span>↺</span></button></div>
+        <div class="house-seal" aria-hidden="true"><div class="seal-inner"><span class="seal-top">THE GRAND GAMBIT</span><svg width="32" height="34" viewBox="0 0 40 42"><path d="M8 32h25v5H8zM12 29c0-8 4-10 9-16l-9 3-4-3 8-10 9 1 6 8v17M18 4l-1-4M27 7l3-4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="9" r="1.5" fill="currentColor"/></svg><span class="seal-bottom">A MOVE WELL SPENT</span></div></div>
+      </aside>
+    </section>
+    <div class="room-bottom"><span class="bottom-rule"></span><span class="hourglass" aria-hidden="true">⌛</span><p>No clock. No hurry. Just the next good move.</p><span class="bottom-rule"></span></div>
+  </main>
+  <footer><span>A GRAND BUDAPEST–INSPIRED CHESS RETREAT.</span><button id="about-open">The house notes <span aria-hidden="true">↗</span></button><span>OPEN ALL HOURS <span class="footer-star">✦</span></span></footer>
+  <dialog id="modal"><button class="modal-close icon-button" id="modal-close" aria-label="Close dialog">×</button><div id="modal-content"></div></dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <div id="live-announcement" class="visually-hidden" aria-live="polite"></div>
+</body>
+</html>

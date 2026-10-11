@@ -1,0 +1,30 @@
+# The Grand Gambit
+
+A Grand Budapest–inspired chess puzzle retreat with a sculpted 3D house set, 2,400 curated Lichess puzzles, three difficulty collections, progressive hints, automatic replies and advancement, optional synthesized sound, and browser-local progress.
+
+## Run
+
+No build or installation is required. Run `npm run dev`, then open http://localhost:4173. Production assets are in `dist/`.
+
+## Verify
+
+Run `npm test`. The verification script checks every included solution with chess.js, wrong-move rollback, restoration, alternate immediate checkmates, and the collection's mate labels. The current collection includes 8,572 solution plies, 75 promotions, 5 castling moves, and 2 en-passant captures.
+
+The app accepts the source solution line and any immediate alternate checkmate. It does not evaluate arbitrary alternative winning lines. Hints, mistakes, and skips reset the streak. Viewing solutions and replaying completed puzzles do not increment the solve count. Each difficulty cycles only after its 800 puzzles have been visited.
+
+## Files
+
+- `dist/app.js`: interaction, continuous session, local persistence, accessibility, audio.
+- `dist/session.js`: chess puzzle state and validation.
+- `dist/set3d.js`: original Three.js lathed and extruded pieces, WebGL board rendering, interactive set display. Falls back to the original SVG pieces if WebGL is unavailable.
+- `dist/puzzles.json`: 800 puzzles per difficulty, ratings 450–1099, 1100–1699, and 1700–2400.
+- `scripts/prepare-puzzles.mjs`: creates the curated collection from a CSV sample of the public Lichess database. Provide a CSV path as the first argument.
+- `.openai/hosting.json`: private Sites identity and static deployment configuration.
+
+## Sources and licenses
+
+- Puzzle positions, solution lines, ratings, and tags: https://database.lichess.org/#puzzles (CC0). Source IDs are retained in the bundled JSON.
+- chess.js 1.4.0: BSD-2-Clause; license bundled in `dist/vendor/`.
+- Three.js 0.180.0: MIT; license bundled in `dist/vendor/`.
+- DM Sans and Italiana: SIL Open Font License; fonts and licenses bundled in `dist/fonts/`.
+- House set geometry, hotel facade, and interface artwork are original. This is an independent film-inspired project.
