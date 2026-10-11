@@ -1,5 +1,6 @@
 import { PuzzleSession, moveObject } from './session.js';
 import { pieceSVG, names } from './pieces.js';
+import { puzzleObjective } from './objective.js';
 
 const $=s=>document.querySelector(s);
 const STORAGE='grand-gambit-v1';
@@ -58,7 +59,7 @@ function renderBoard(arrival=null){
  }).join('');
  $('#ranks').innerHTML=[...(flipped?'12345678':'87654321')].map(x=>`<span>${x}</span>`).join('');
  $('#files').innerHTML=[...(flipped?'hgfedcba':'abcdefgh')].map(x=>`<span>${x}</span>`).join('');
- houseSet?.update(squares,session.chess,selected);
+ houseSet?.update(squares,session.chess,selected,{flipped,lastMove,arrival,legal:moves.map(m=>m.to),hintFrom:fromHint,hintTo:toHint});
  if(previousFocus)$(`[data-square="${previousFocus}"]`)?.focus({preventScroll:true});
  $('#board').setAttribute('aria-label',`${sideName(session.player)} to play. Chess puzzle ${session.puzzle.id}. Use arrow keys to navigate, Enter to select a piece and destination.`);
 }
@@ -73,8 +74,12 @@ function renderActions(){
  $('#hint-label').textContent=hintLevel===0?'A small hint':hintLevel===1?'A little more help':hintLevel===2?'Show the square':'The move is marked';
 }
 function showInitialNote(){
- $('#status-title').innerHTML='Find the<br>beautiful move.';
- $('#status-description').textContent=session.chess.inCheck()?'Your king is in check. Find the strongest way to turn the tables.':'Every position has a possibility. Find the strongest continuation.';
+ const goal=puzzleObjective(session.puzzle);
+ $('#status-title').textContent=goal.title;
+ $('#status-description').textContent=(session.chess.inCheck()?'Your king is in check. ':'')+goal.description;
+ const remaining=Math.ceil((session.puzzle.moves.length-session.ply)/2);
+ $('#objective-progress').textContent=`${sideName(session.player)} to move · ${remaining} ${remaining===1?'move':'moves'} ${session.ply?'remaining':'to solve'}`;
+ $('#objective-progress').hidden=false;
  $('#difficulty-dots').textContent=saved.level==='gentle'?'● ○ ○':saved.level==='classic'?'● ● ○':'● ● ●';
  $('#rating-label').textContent=levelLabels[saved.level];
 }
@@ -104,7 +109,7 @@ function selectSquare(square){
  if(piece?.color===session.player){selected=square;renderBoard();feedback(`Choose a square for your ${names[piece.type]}.`);return;}
  if(selected){feedback('That square is not a legal destination. Try a marked square.','error');flashWrong(square);}else feedback(`Select a ${sideName(session.player).toLowerCase()} piece first.`);
 }
-function flashWrong(square){const el=$(`[data-square="${square}"]`);el?.classList.add('wrong');later(()=>el?.classList.remove('wrong'),480);}
+function flashWrong(square){houseSet?.flashWrong(square);const el=$(`[data-square="${square}"]`);el?.classList.add('wrong');later(()=>el?.classList.remove('wrong'),480);}
 function makeMove(uci){
  const result=session.attempt(uci);
  if(result.status==='incorrect'){
@@ -120,12 +125,13 @@ function makeMove(uci){
 function playReply(){
  if(session.done){locked=false;complete();return;}
  const reply=session.reply();locked=false;
- if(reply){lastMove=reply;renderBoard(reply.to);renderMoves();sound(reply.captured?'capture':'move');announce(`Opponent plays ${reply.san}. Your move.`);}
+ if(reply){const remaining=Math.ceil((session.puzzle.moves.length-session.ply)/2);$('#objective-progress').textContent=`${sideName(session.player)} to move · ${remaining} ${remaining===1?'move':'moves'} remaining`;lastMove=reply;renderBoard(reply.to);renderMoves();sound(reply.captured?'capture':'move');announce(`Opponent plays ${reply.san}. Your move.`);}
  if(session.done)complete();else{feedback('Very good. Now find the continuation.','success');renderActions();persist();}
 }
 function complete({restore=false}={}){
  locked=false;selected=null;renderBoard();renderMoves();renderActions();
- $('#status-title').innerHTML=revealed?'The plot,<br>revealed.':'A move<br>well spent.';
+ $('#status-title').textContent=revealed?'Solution revealed.':session.chess.isCheckmate()?'Checkmate.':'Objective complete.';
+ $('#objective-progress').textContent=puzzleObjective(session.puzzle).title;
  $('#status-description').textContent=revealed?'A little study is part of the pleasure. Take this idea into the next puzzle.':session.chess.isCheckmate()?'Checkmate. The pieces fall perfectly into place. Shall we try another?':'A splendid continuation. You found the advantage hidden in this position.';
  $('#rating-label').textContent=`${themeNames[mainTheme()]||'A winning continuation'} · ${session.puzzle.rating}`;
  $('#next-button').innerHTML='Another little intrigue <span>→</span>';
@@ -173,7 +179,7 @@ function choosePromotion(from,to){
  $('#modal-content').querySelectorAll('[data-promote]').forEach(button=>button.addEventListener('click',()=>{closeModal();makeMove(from+to+button.dataset.promote);}));
 }
 function guide(){
- openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the strongest move.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Select a piece, then its destination, or drag it into place.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Find the puzzle’s winning continuation. Your opponent replies automatically. A different move stays on the board only if it is an immediate checkmate; otherwise, try again.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Hints reveal the idea, then the piece, then the square. With “Keep them coming” on, a new puzzle arrives five seconds after each solve.</p></div><p class="modal-copy">A first-try solve without hints extends your streak. Hints, mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
+ openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the strongest move.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Find the puzzle’s winning continuation. Your opponent replies automatically. A different move stays on the board only if it is an immediate checkmate; otherwise, try again.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Hints reveal the idea, then the piece, then the square. With “Keep them coming” on, a new puzzle arrives five seconds after each solve.</p></div><p class="modal-copy">A first-try solve without hints extends your streak. Hints, mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
  $('#begin-playing').addEventListener('click',closeModal);
 }
 function guestbook(){
@@ -188,25 +194,27 @@ $('#board').addEventListener('click',event=>{if(drag?.moved)return;const square=
 $('#board').addEventListener('keydown',event=>{
  const square=event.target.dataset.square;if(!square)return;
  const keys={ArrowRight:1,ArrowLeft:-1,ArrowDown:8,ArrowUp:-8};
- if(event.key in keys){event.preventDefault();const squares=boardSquares(),index=squares.indexOf(square),next=index+keys[event.key];if(next>=0&&next<64&&(!(Math.abs(keys[event.key])===1)||Math.floor(index/8)===Math.floor(next/8))){focusedSquare=squares[next];event.target.tabIndex=-1;const target=$(`[data-square="${focusedSquare}"]`);target.tabIndex=0;target.focus();}}
+ if(event.key in keys){event.preventDefault();const squares=boardSquares(),index=squares.indexOf(square),next=index+keys[event.key];if(next>=0&&next<64&&(!(Math.abs(keys[event.key])===1)||Math.floor(index/8)===Math.floor(next/8))){focusedSquare=squares[next];event.target.tabIndex=-1;const target=$(`[data-square="${focusedSquare}"]`);target.tabIndex=0;target.focus();houseSet?.setFocus(focusedSquare);}}
  if(event.key==='Escape'){selected=null;renderBoard();feedback('Select a piece to begin.');}
 });
 $('#board').addEventListener('pointerdown',event=>{
+ if(houseSet&&!houseSet.lost)return;
  if(event.button!==0||!session?.isPlayerTurn||locked||$('#modal').open)return;
  const square=event.target.closest('[data-square]')?.dataset.square,p= square&&session.chess.get(square);if(!p||p.color!==session.player)return;
  drag={square,piece:p,x:event.clientX,y:event.clientY,moved:false,id:event.pointerId};
 });
 window.addEventListener('pointermove',event=>{
  if(!drag)return;if(!drag.moved&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<7)return;
- if(!drag.moved){drag.moved=true;selected=drag.square;renderBoard();const ghost=document.createElement('div');ghost.className='drag-ghost';ghost.innerHTML=houseSet?`<img alt="" src="${houseSet.dragImage(drag.square)}">`:pieceSVG(drag.piece.type,drag.piece.color,'drag');houseSet?.setDragging(drag.square);document.body.append(ghost);drag.ghost=ghost;$(`[data-square="${drag.square}"]`)?.classList.add('drag-source');}
+ if(!drag.moved){drag.moved=true;selected=drag.square;renderBoard();const ghost=document.createElement('div');ghost.className='drag-ghost';ghost.innerHTML=pieceSVG(drag.piece.type,drag.piece.color,'drag');document.body.append(ghost);drag.ghost=ghost;$(`[data-square="${drag.square}"]`)?.classList.add('drag-source');}
  drag.ghost.style.left=event.clientX+'px';drag.ghost.style.top=event.clientY+'px';
 });
 window.addEventListener('pointerup',event=>{
  if(!drag)return;const current=drag;
- if(current.moved){const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-square]')?.dataset.square;current.ghost?.remove();houseSet?.setDragging(null);if(target&&target!==current.square)selectSquare(target);else renderBoard();setTimeout(()=>{if(drag===current)drag=null;},0);}else drag=null;
+ if(current.moved){const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-square]')?.dataset.square;current.ghost?.remove();if(target&&target!==current.square)selectSquare(target);else renderBoard();setTimeout(()=>{if(drag===current)drag=null;},0);}else drag=null;
 });
-window.addEventListener('pointercancel',()=>{drag?.ghost?.remove();houseSet?.setDragging(null);drag=null;if(session)renderBoard();});
+window.addEventListener('pointercancel',()=>{drag?.ghost?.remove();drag=null;if(session)renderBoard();});
 $('#set-open').addEventListener('click',()=>{openModal(`<p class="modal-eyebrow">THE ROYAL COLLECTION · EST. 1932</p><h2 class="modal-heading">Quite the characters.</h2><div id="set-inspector"></div><p class="inspector-caption">IVORY PORCELAIN · AUBERGINE ENAMEL · BRUSHED GOLD</p><p class="modal-copy" style="text-align:center">Six sculpted forms. Sixty-four possibilities.<br>Drag to turn the pieces in your hand.</p>`);if(houseSet)houseSet.showInspector($('#set-inspector'));else $('#set-inspector').innerHTML=pieceSVG('n','w','inspect')+pieceSVG('k','b','inspect');});
+$('#reset-camera').addEventListener('click',()=>houseSet?.resetView());$('#top-camera').addEventListener('click',()=>houseSet?.topView());$('#zoom-in').addEventListener('click',()=>houseSet?.zoom(-1.2));$('#zoom-out').addEventListener('click',()=>houseSet?.zoom(1.2));
 $('#hint-button').addEventListener('click',hint);$('#next-button').addEventListener('click',()=>nextPuzzle());$('#skip-button').addEventListener('click',skip);$('#solution-button').addEventListener('click',reveal);$('#replay-button').addEventListener('click',replay);$('#flip-board').addEventListener('click',flip);
 $('#auto-toggle').addEventListener('click',()=>{saved.auto=!saved.auto;renderSettings();persist();clearTimeout(advanceTimer);if(session?.done){$('#next-button').innerHTML='Another little intrigue <span>→</span>';if(saved.auto)startAdvance();}});
 $('#sound-toggle').addEventListener('click',()=>{saved.sound=!saved.sound;renderSettings();persist();if(saved.sound)sound();toast(saved.sound?'A little sound, for the atmosphere.':'The quiet room. Sound is off.');});
@@ -230,4 +238,4 @@ async function init(){
  }catch(error){console.error(error);$('#board').innerHTML='<div class="loading-board">Your table needs a moment.</div>';feedback('The puzzle collection could not load. Refresh to try again.','error');$('#hint-button').disabled=true;$('#solution-button').disabled=true;$('#skip-button').disabled=true;}
 }
 init();
-import('./set3d.js').then(({HouseSet})=>{try{houseSet=new HouseSet($('#board'));if(session)renderBoard();}catch(error){console.warn('3D rendering unavailable. Using the illustrated house set.',error);$('#set-open').title='View the illustrated house set';}}).catch(error=>console.warn('The illustrated set is active.',error));
+import('./set3d.js').then(({HouseSet})=>{try{houseSet=new HouseSet($('#board'),{onSquare:selectSquare});$('#camera-controls').hidden=false;$('#camera-help').hidden=false;if(session)renderBoard();}catch(error){console.warn('3D rendering unavailable. Using the illustrated house set.',error);$('#set-open').title='View the illustrated house set';}}).catch(error=>console.warn('The illustrated set is active.',error));

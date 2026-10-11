@@ -1,6 +1,8 @@
 # The Grand Gambit
 
-A Grand Budapest–inspired chess puzzle retreat with a sculpted 3D house set, 2,400 curated Lichess puzzles, three difficulty collections, progressive hints, automatic replies and advancement, optional synthesized sound, and browser-local progress.
+A Grand Budapest–inspired chess puzzle retreat with a fully three-dimensional teal board and sculpted ivory-and-plum pieces, 2,400 curated Lichess puzzles, three difficulty collections, progressive hints, automatic replies and advancement, optional synthesized sound, and browser-local progress.
+
+Drag the scene to orbit the camera; click a piece and destination to move. Scroll, pinch, or use the zoom buttons to adjust the distance. Top view and Reset view restore useful playing angles. The objective card names the actual goal of the current puzzle and tracks the remaining moves.
 
 ## Run
 
@@ -8,7 +10,7 @@ No build or installation is required. Run `npm run dev`, then open http://localh
 
 ## Verify
 
-Run `npm test`. The verification script checks every included solution with chess.js, wrong-move rollback, restoration, alternate immediate checkmates, and the collection's mate labels. The current collection includes 8,572 solution plies, 75 promotions, 5 castling moves, and 2 en-passant captures.
+Run `npm test`. The verification scripts check every included solution with chess.js, wrong-move rollback, restoration, alternate immediate checkmates, and all 2,400 position-specific objective labels. The current collection includes 8,572 solution plies, 75 promotions, 5 castling moves, and 2 en-passant captures.
 
 The app accepts the source solution line and any immediate alternate checkmate. It does not evaluate arbitrary alternative winning lines. Hints, mistakes, and skips reset the streak. Viewing solutions and replaying completed puzzles do not increment the solve count. Each difficulty cycles only after its 800 puzzles have been visited.
 
@@ -16,7 +18,8 @@ The app accepts the source solution line and any immediate alternate checkmate. 
 
 - `dist/app.js`: interaction, continuous session, local persistence, accessibility, audio.
 - `dist/session.js`: chess puzzle state and validation.
-- `dist/set3d.js`: original Three.js lathed and extruded pieces, WebGL board rendering, interactive set display. Falls back to the original SVG pieces if WebGL is unavailable.
+- `dist/set3d.js`: one Three.js scene with a physical board, original lathed and extruded pieces, lighting and shadows, orbit controls, raycast move input, and an interactive set display. Falls back to the original SVG pieces if WebGL is unavailable.
+- `dist/objective.js`: derives checkmate, promotion, material, and defensive objectives from each solution line.
 - `dist/puzzles.json`: 800 puzzles per difficulty, ratings 450–1099, 1100–1699, and 1700–2400.
 - `scripts/prepare-puzzles.mjs`: creates the curated collection from a CSV sample of the public Lichess database. Provide a CSV path as the first argument.
 - `.openai/hosting.json`: private Sites identity and static deployment configuration.
