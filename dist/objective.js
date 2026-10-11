@@ -4,7 +4,11 @@ const cache=new Map();
 const words=['zero','one','two','three','four','five'];
 const count=(chess,color,type)=>chess.board().flat().filter(p=>p&&p.color===color&&(!type||p.type===type)).length;
 const value=chess=>{let score=0;for(const p of chess.board().flat())if(p)score+=({p:1,n:3,b:3,r:5,q:9,k:0}[p.type])*(p.color==='w'?1:-1);return score;};
-export function puzzleObjective(puzzle){
+export function puzzleObjective(puzzle,ply=0){
+ if(puzzle.lesson){
+  const index=Math.min(Math.floor(ply/2),puzzle.lesson.steps.length-1),step=puzzle.lesson.steps[index];
+  return {...step,type:'opening',turns:puzzle.lesson.steps.length,step:index+1};
+ }
  if(cache.has(puzzle.id))return cache.get(puzzle.id);
  const start=new Chess(puzzle.fen),end=new Chess(puzzle.fen),side=start.turn(),opponent=side==='w'?'b':'w';let promoted=false;
  for(let i=0;i<puzzle.moves.length;i++){const move=end.move(moveObject(puzzle.moves[i]));if(i%2===0&&move.promotion)promoted=true;}

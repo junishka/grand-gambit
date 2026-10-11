@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {phases,puzzlePhase,puzzlePool,drawPuzzle} from '../dist/collection.js';
-const library=JSON.parse(await readFile(new URL('../dist/puzzles.json',import.meta.url)));
+import {phases,puzzlePhase,puzzlePool,drawPuzzle,assembleCollections} from '../dist/collection.js';
+const tactics=JSON.parse(await readFile(new URL('../dist/puzzles.json',import.meta.url)));
+const openings=JSON.parse(await readFile(new URL('../dist/openings.json',import.meta.url)));
+const library=assembleCollections(tactics,openings);
 const counts={};
 for(const [level,collection] of Object.entries(library)){
  counts[level]={};
@@ -11,6 +13,7 @@ for(const [level,collection] of Object.entries(library)){
   assert.ok(pool.length>1,`${level}/${phase}: populated collection`);
   if(phase==='random')assert.equal(pool.length,collection.length);
   else assert.ok(pool.every(p=>p.themes.includes(phase)));
+  if(phase==='opening')assert.ok(pool.every(p=>p.lesson&&Number(p.fen.split(' ')[5])<=5));
   let seen=[],previous=null;const visited=new Set();
   for(let i=0;i<pool.length;i++){
    const draw=drawPuzzle(collection,{phase,seen,previous,random:()=>.47});
