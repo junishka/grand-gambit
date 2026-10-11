@@ -1,17 +1,20 @@
 import { PuzzleSession, moveObject } from './session.js';
 import { pieceSVG, names } from './pieces.js';
 import { puzzleObjective } from './objective.js';
+import { phases, phaseLabels, puzzlePhase, puzzlePool, drawPuzzle } from './collection.js';
 
 const $=s=>document.querySelector(s);
 const STORAGE='grand-gambit-v1';
-const defaults={version:1,solved:0,streak:0,best:0,assisted:0,skipped:0,visits:0,level:'classic',auto:true,sound:false,seen:{gentle:[],classic:[],grand:[]},active:null};
+const defaults={version:1,solved:0,streak:0,best:0,assisted:0,skipped:0,visits:0,level:'classic',phase:'random',auto:true,sound:false,seen:{gentle:[],classic:[],grand:[]},active:null};
 let saved={...defaults};
 try{const data=JSON.parse(localStorage.getItem(STORAGE));if(data?.version===1){saved={...defaults,...data};for(const k of ['solved','streak','best','assisted','skipped','visits'])if(!Number.isFinite(saved[k])||saved[k]<0)saved[k]=0;for(const k of ['gentle','classic','grand'])if(!Array.isArray(saved.seen?.[k]))saved.seen={...defaults.seen};}}catch{}
 if(!['gentle','classic','grand'].includes(saved.level))saved.level='classic';
+if(!['random',...phases].includes(saved.phase))saved.phase='random';
 let houseSet=null;
 let library,session,selected=null,flipped=false,lastMove=null,hintLevel=0,assisted=false,hadMistake=false,revealed=false,counted=false,locked=false,focusedSquare=null,advanceTimer=null,toastTimer=null,round=0,drag=null,audioContext=null;
 const timers=new Set();
 const levelLabels={gentle:'A GENTLE STROLL',classic:'A LITTLE INTRIGUE',grand:'THE GRAND CHALLENGE'};
+const phaseDescriptions={random:'Every chapter of the game.',opening:'First moves. Early opportunities.',middlegame:'Tactics in the thick of play.',endgame:'Fewer pieces. A precise finish.'};
 const paceDescriptions={gentle:'A welcoming collection of discoveries.',classic:'A satisfying spot of calculation.',grand:'For the delightfully determined.'};
 const themeNames={mateIn1:'Mate in one',mateIn2:'Mate in two',mateIn3:'Mate in three',mateIn4:'Mate in four',fork:'A fork',pin:'A pin',skewer:'A skewer',discoveredAttack:'A discovered attack',doubleCheck:'A double check',deflection:'A deflection',attraction:'An attraction',backRankMate:'A back-rank mate',hangingPiece:'An unprotected piece',promotion:'A promotion',sacrifice:'A sacrifice',quietMove:'A quiet move',endgame:'An endgame',crushing:'A winning advantage'};
 const themeHints={mateIn1:'The king has very few places to go. Look for a check that closes every exit.',mateIn2:'Look for a forcing move that sets up checkmate on your next turn.',mateIn3:'There is a forced mate in three. Begin with the checks and calculate each reply.',fork:'One piece may be able to threaten two things at once.',pin:'Look for a defender that cannot safely leave its post.',skewer:'A valuable piece may be shielding another target behind it.',discoveredAttack:'Move one piece to uncover a threat from another.',doubleCheck:'Two checks at once leave the king very few choices.',deflection:'Can a defender be persuaded to abandon an important square?',attraction:'The opposing king or queen can be drawn onto an unfortunate square.',backRankMate:'Look along the back rank. The king’s own pawns may be its prison.',hangingPiece:'An opposing piece is less protected than it appears.',promotion:'One pawn has grand ambitions. Look for a path to promotion.',sacrifice:'The strongest continuation may begin by giving something away.',quietMove:'A quiet move can carry a very loud threat.',endgame:'Activity matters. Look for a forcing way to improve your position.'};
@@ -39,6 +42,7 @@ function sound(kind='move'){
 }
 function renderSettings(){
  $('#difficulty').value=saved.level;$('#pace-description').textContent=paceDescriptions[saved.level];
+ $('#phase').value=saved.phase;$('#phase-description').textContent=phaseDescriptions[saved.phase];
  $('#auto-toggle').classList.toggle('on',saved.auto);$('#auto-toggle').setAttribute('aria-checked',String(saved.auto));
  $('#sound-toggle').setAttribute('aria-pressed',String(saved.sound));$('#sound-toggle').setAttribute('aria-label',saved.sound?'Turn sound off':'Turn sound on');
  $('#sound-toggle').innerHTML=`<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m11 5-5 4H3v6h3l5 4V5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>${saved.sound?'<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>':'<path d="m16 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'}</svg>`;
@@ -85,18 +89,19 @@ function showInitialNote(){
 }
 function updatePuzzleHeading(){
  $('#turn-text').textContent=sideName(session.player)+' to play';$('#turn-token').classList.toggle('black',session.player==='b');
+ $('#puzzle-phase').textContent=phaseLabels[puzzlePhase(session.puzzle)];
  const no=String(round).padStart(3,'0');$('#puzzle-label').textContent=`PUZZLE No. ${no}`;$('#note-number').textContent=`No. ${no}`;
 }
 function nextPuzzle({initial=false}={}){
  cancelTimers();locked=true;selected=null;hintLevel=0;assisted=false;hadMistake=false;revealed=false;counted=false;focusedSquare=null;
- const pool=library[saved.level];let unseen=pool.filter(p=>!saved.seen[saved.level].includes(p.id));
- if(!unseen.length){const previous=session?.puzzle.id;saved.seen[saved.level]=[];unseen=pool.filter(p=>p.id!==previous);toast('A new tour of the collection begins.');}
- const puzzle=initial&&saved.seen[saved.level].length===0?pool[0]:unseen[Math.floor(Math.random()*unseen.length)];
+ const draw=drawPuzzle(library[saved.level],{phase:saved.phase,seen:saved.seen[saved.level],previous:session?.puzzle.id});
+ const puzzle=draw.puzzle;
+ if(draw.restarted)toast('A new tour of your selected collection begins.');
  const mount=()=>{
   session=new PuzzleSession(puzzle);flipped=session.player==='b';lastMove={from:puzzle.setup.slice(0,2),to:puzzle.setup.slice(2,4)};
-  round=++saved.visits;saved.seen[saved.level].push(puzzle.id);locked=false;
+  round=++saved.visits;saved.seen[saved.level]=draw.seen;locked=false;
   updatePuzzleHeading();showInitialNote();renderBoard();renderMoves();renderActions();feedback('Select a piece to begin.');persist();
-  $('#board-transition').classList.remove('show');announce(`New puzzle. ${sideName(session.player)} to play.`);
+  $('#board-transition').classList.remove('show');announce(`New ${phaseLabels[puzzlePhase(puzzle)].toLowerCase()} puzzle. ${sideName(session.player)} to play.`);
  };
  if(initial)mount();else{$('#board-transition').classList.add('show');later(mount,220);}
 }
@@ -179,7 +184,7 @@ function choosePromotion(from,to){
  $('#modal-content').querySelectorAll('[data-promote]').forEach(button=>button.addEventListener('click',()=>{closeModal();makeMove(from+to+button.dataset.promote);}));
 }
 function guide(){
- openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the strongest move.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Find the puzzle’s winning continuation. Your opponent replies automatically. A different move stays on the board only if it is an immediate checkmate; otherwise, try again.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Hints reveal the idea, then the piece, then the square. With “Keep them coming” on, a new puzzle arrives five seconds after each solve.</p></div><p class="modal-copy">A first-try solve without hints extends your streak. Hints, mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
+ openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the strongest move.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Find the puzzle’s winning continuation. Your opponent replies automatically. A different move stays on the board only if it is an immediate checkmate; otherwise, try again.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Choose Random to mix all game phases, or focus on Opening, Middlegame, or Endgame at your chosen difficulty. Hints reveal the idea, then the piece, then the square. With “Keep them coming” on, a new puzzle arrives five seconds after each solve.</p></div><p class="modal-copy">A first-try solve without hints extends your streak. Hints, mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
  $('#begin-playing').addEventListener('click',closeModal);
 }
 function guestbook(){
@@ -188,7 +193,7 @@ function guestbook(){
 }
 function about(){
  const count=library?Object.values(library).reduce((n,a)=>n+a.length,0):2400;
- openModal(`<p class="modal-eyebrow">THE HOUSE NOTES</p><h2 class="modal-heading">A curious little place.</h2><p class="modal-copy">The Grand Gambit is an unhurried retreat for the tactically curious. A Grand Budapest–inspired house of rose-pink walls, gilded details, sculpted porcelain pieces, and pleasing possibilities.</p><p class="modal-copy">Our collection holds ${count.toLocaleString()} puzzles from the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess open database</a>, released under CC0. Each difficulty has 800 positions. You’ll see every puzzle in a collection before it begins a fresh, shuffled tour.</p><p class="modal-copy">A gentle stroll: ratings 450–1099.<br>A little intrigue: ratings 1100–1699.<br>The grand challenge: ratings 1700–2400.<br>These are source puzzle ratings, not a rating of your play.</p><p class="modal-copy">Move validation by <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a> (<a href="./vendor/CHESS-LICENSE.txt" target="_blank" rel="noopener">BSD-2-Clause</a>). Original 3D house-set artwork, rendered with Three.js (<a href="./vendor/THREE-LICENSE.txt" target="_blank" rel="noopener">MIT license</a>). Progress is stored only in this browser.</p>`);
+ openModal(`<p class="modal-eyebrow">THE HOUSE NOTES</p><h2 class="modal-heading">A curious little place.</h2><p class="modal-copy">The Grand Gambit is an unhurried retreat for the tactically curious. A Grand Budapest–inspired house of rose-pink walls, gilded details, sculpted porcelain pieces, and pleasing possibilities.</p><p class="modal-copy">Our collection holds ${count.toLocaleString()} puzzles from the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess open database</a>, released under CC0. Each difficulty has 800 positions. Choose Random to draw from all phases, or focus on Opening, Middlegame, or Endgame using the source phase tags. Puzzles repeat only once your selected collection is exhausted.</p><p class="modal-copy">A gentle stroll: ratings 450–1099.<br>A little intrigue: ratings 1100–1699.<br>The grand challenge: ratings 1700–2400.<br>These are source puzzle ratings, not a rating of your play.</p><p class="modal-copy">Move validation by <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a> (<a href="./vendor/CHESS-LICENSE.txt" target="_blank" rel="noopener">BSD-2-Clause</a>). Original 3D house-set artwork, rendered with Three.js (<a href="./vendor/THREE-LICENSE.txt" target="_blank" rel="noopener">MIT license</a>). Progress is stored only in this browser.</p>`);
 }
 $('#board').addEventListener('click',event=>{if(drag?.moved)return;const square=event.target.closest('[data-square]')?.dataset.square;if(square)selectSquare(square);});
 $('#board').addEventListener('keydown',event=>{
@@ -219,6 +224,7 @@ $('#hint-button').addEventListener('click',hint);$('#next-button').addEventListe
 $('#auto-toggle').addEventListener('click',()=>{saved.auto=!saved.auto;renderSettings();persist();clearTimeout(advanceTimer);if(session?.done){$('#next-button').innerHTML='Another little intrigue <span>→</span>';if(saved.auto)startAdvance();}});
 $('#sound-toggle').addEventListener('click',()=>{saved.sound=!saved.sound;renderSettings();persist();if(saved.sound)sound();toast(saved.sound?'A little sound, for the atmosphere.':'The quiet room. Sound is off.');});
 $('#difficulty').addEventListener('change',event=>{if(!library)return;saved.level=event.target.value;renderSettings();nextPuzzle({initial:true});toast(paceDescriptions[saved.level]);});
+$('#phase').addEventListener('change',event=>{if(!library)return;saved.phase=event.target.value;renderSettings();nextPuzzle({initial:true});toast(saved.phase==='random'?'All three chapters, shuffled together.':phaseLabels[saved.phase]+' puzzles · '+phaseDescriptions[saved.phase]);});
 $('.nav-link.active').addEventListener('click',()=>{$('#board').scrollIntoView({behavior:'smooth',block:'center'});$('[data-square][tabindex="0"]')?.focus({preventScroll:true});});
 $('.session-stats').setAttribute('role','button');$('.session-stats').setAttribute('tabindex','0');$('.session-stats').setAttribute('aria-label','Open your guestbook and progress');$('.session-stats').addEventListener('click',guestbook);$('.session-stats').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();guestbook();}});
 $('#guide-open').addEventListener('click',guide);$('#guestbook-open').addEventListener('click',guestbook);$('#about-open').addEventListener('click',about);$('#modal-close').addEventListener('click',closeModal);
@@ -228,7 +234,7 @@ async function init(){
  renderSettings();renderStats();
  try{
   const response=await fetch('./puzzles.json');if(!response.ok)throw new Error('Puzzle collection could not be loaded');library=await response.json();
-  const active=saved.active,puzzle=active&&library[saved.level].find(p=>p.id===active.id);
+  const active=saved.active,puzzle=active&&puzzlePool(library[saved.level],saved.phase).find(p=>p.id===active.id);
   if(puzzle){
    try{session=new PuzzleSession(puzzle,active.played||[]);assisted=!!active.assisted;hadMistake=!!active.hadMistake;revealed=!!active.revealed;counted=!!active.counted;hintLevel=active.hintLevel||0;flipped=!!active.flipped;round=active.round||saved.visits||1;lastMove=session.played.length?moveObject(session.played.at(-1)):moveObject(puzzle.setup);
     updatePuzzleHeading();showInitialNote();renderBoard();renderMoves();renderActions();

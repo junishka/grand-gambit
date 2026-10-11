@@ -29,9 +29,14 @@
           <h2>The Royal<br>Playing Room.</h2>
           <p class="card-description">A private table. A perfect view.<br>Your next move awaits.</p>
           <div class="card-divider"><span>◆</span></div>
-          <label class="eyebrow difficulty-label" for="difficulty">CHOOSE YOUR PACE</label>
-          <div class="select-wrap"><select id="difficulty" aria-label="Puzzle difficulty"><option value="gentle">A gentle stroll</option><option value="classic" selected>A little intrigue</option><option value="grand">The grand challenge</option></select><span aria-hidden="true">⌄</span></div>
-          <p class="pace-description" id="pace-description">A satisfying spot of calculation.</p>
+          <div class="collection-filters">
+            <div class="filter-field"><label class="eyebrow difficulty-label" for="difficulty">CHOOSE YOUR PACE</label>
+              <div class="select-wrap"><select id="difficulty" aria-label="Puzzle difficulty"><option value="gentle">A gentle stroll</option><option value="classic" selected>A little intrigue</option><option value="grand">The grand challenge</option></select><span aria-hidden="true">⌄</span></div>
+              <p class="pace-description" id="pace-description">A satisfying spot of calculation.</p></div>
+            <div class="filter-field"><label class="eyebrow difficulty-label" for="phase">GAME PHASE</label>
+              <div class="select-wrap"><select id="phase" aria-label="Game phase" aria-describedby="phase-description"><option value="random">Random · all phases</option><option value="opening">Opening</option><option value="middlegame">Middlegame</option><option value="endgame">Endgame</option></select><span aria-hidden="true">⌄</span></div>
+              <p class="phase-description" id="phase-description">Every chapter of the game.</p></div>
+          </div>
           <div class="auto-setting"><span>Keep them coming</span><button id="auto-toggle" class="toggle on" role="switch" aria-checked="true" aria-label="Automatically advance to the next puzzle"><span></span></button></div>
           <p class="auto-caption">The next puzzle arrives on its own.</p>
         </div>
@@ -54,7 +59,7 @@
       </div>
       <aside class="right-wing">
         <div class="concierge-heading"><span class="small-diamond" aria-hidden="true">◆</span><p class="eyebrow">YOUR OBJECTIVE</p></div>
-        <div class="puzzle-note" id="puzzle-note"><p class="note-number" id="note-number">No. 001</p><h2 id="status-title">Preparing your puzzle.</h2><p id="status-description">Your next challenge is on its way.</p><p class="objective-progress" id="objective-progress"></p><div class="difficulty-tag"><span class="difficulty-dots" id="difficulty-dots">● ● ○</span><span id="rating-label">A LITTLE INTRIGUE</span></div></div>
+        <div class="puzzle-note" id="puzzle-note"><div class="puzzle-chapter"><p class="note-number" id="note-number">No. 001</p><span class="phase-badge" id="puzzle-phase"></span></div><h2 id="status-title">Preparing your puzzle.</h2><p id="status-description">Your next challenge is on its way.</p><p class="objective-progress" id="objective-progress"></p><div class="difficulty-tag"><span class="difficulty-dots" id="difficulty-dots">● ● ○</span><span id="rating-label">A LITTLE INTRIGUE</span></div></div>
         <div class="move-receipt" id="move-receipt" hidden><p class="eyebrow">THE CONTINUATION</p><div id="move-list"></div></div>
         <div class="feedback" id="feedback" role="status" aria-live="polite"><span class="feedback-symbol" aria-hidden="true">◇</span><span id="feedback-text">Select a piece to begin.</span></div>
         <div class="puzzle-actions"><button class="primary-button" id="hint-button"><span class="hint-icon" aria-hidden="true">✧</span><span id="hint-label">A small hint</span><kbd>H</kbd></button><button class="primary-button next-button" id="next-button" hidden>Another little intrigue <span>→</span></button><button class="secondary-button" id="skip-button">Try another puzzle <span aria-hidden="true">→</span></button><button class="secondary-button" id="solution-button">Show me the solution</button><button class="secondary-button" id="replay-button" hidden>Play this one again <span>↺</span></button></div>

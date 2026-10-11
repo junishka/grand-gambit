@@ -1,1 +1,1 @@
-{"name":"the-grand-gambit","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node scripts/verify-puzzles.mjs && node scripts/verify-objectives.mjs","dev":"python3 -m http.server 4173 --directory dist"}}
+{"name":"the-grand-gambit","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node scripts/verify-puzzles.mjs && node scripts/verify-objectives.mjs && node scripts/verify-collection.mjs","dev":"python3 -m http.server 4173 --directory dist"}}
