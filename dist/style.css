@@ -135,3 +135,25 @@ dialog{width:min(560px,calc(100% - 32px))}
  .collection-filters{grid-template-columns:1fr;gap:16px}
  .collection-filters .select-wrap select{font-size:16px}
 }
+.tactic-coach{border:1px solid #b7958580;background:#4c2f49;padding:16px;margin:6px 0 20px;color:#f2dfe7;overflow-wrap:anywhere}
+.tactic-coach h3{margin:0 0 10px;font-size:17px;font-weight:600;line-height:1.4;color:#ffe5b8}
+.tactic-coach p{font-size:14px;line-height:1.65;margin:0 0 14px}
+.coach-button{background:#f1d5a2;color:#533249;padding:10px 12px;font-size:13px;line-height:1.5;min-height:42px;width:100%;text-align:left}
+.coach-button:hover{background:#ffe7bd}.coach-button:disabled{opacity:.5}
+.coach-navigation{display:flex;gap:8px;margin-bottom:8px}.coach-navigation .coach-button{width:auto;flex:1;text-align:center;padding:8px}
+.tactic-coach .coach-progress{font-size:12px;color:#f4d9ab;letter-spacing:.3px}
+.coach-return{background:transparent;color:#f5d5ac;border:1px solid #bc9a7880;text-align:center}
+.coach-return:hover{background:#744960}
+.tactic-coach .coach-footnote{font-size:12px;color:#dbc3d1;margin:14px 0 0;line-height:1.6}
+
+.tactic-coach p{font-size:15px}.tactic-coach .coach-footnote{font-size:12px}.tactic-coach .coach-progress{font-size:13px}
+/* Keep the explanation beside the board with room for comfortable reading. */
+.right-wing:has(.tactic-coach:not([hidden])) .house-seal{display:none}
+.right-wing:has(#coach-review:not([hidden])) .puzzle-note h2{font-size:28px;line-height:1.15;margin:14px 0}
+.right-wing:has(#coach-review:not([hidden])) #status-description,
+.right-wing:has(#coach-review:not([hidden])) .difficulty-tag,
+.right-wing:has(#coach-review:not([hidden])) #feedback{display:none}
+.right-wing:has(#coach-review:not([hidden])) .puzzle-note{padding-bottom:16px}
+@media(min-width:961px){
+ .playing-room:has(.tactic-coach:not([hidden])){grid-template-columns:clamp(190px,17vw,230px) minmax(350px,1fr) clamp(270px,26vw,360px)}
+}
