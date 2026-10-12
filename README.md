@@ -1,6 +1,8 @@
 # The Grand Gambit
 
-A Grand Budapest–inspired chess puzzle retreat with a fully three-dimensional teal board and sculpted ivory-and-plum pieces, 30 original opening studies and 2,257 curated Lichess tactical puzzles, three difficulty collections, progressive hints, automatic replies and advancement, optional synthesized sound, and browser-local progress.
+A Grand Budapest–inspired chess puzzle retreat with a fully three-dimensional teal board and a sculpted ivory-and-plum Concierge Parade set, 30 original opening studies and 2,257 curated Lichess tactical puzzles, three difficulty collections, progressive hints, automatic replies and advancement, optional synthesized sound, and browser-local progress.
+
+The Concierge Parade has bellboy pawns with Zero’s pencil moustache, luggage-tower rooks, pillbox-capped horse knights, tilted mitred bishops, an Agatha-inspired queen with woven braids, a tailored apron and pearl-tipped pastry tiara, and a moustached concierge king. “Meet the pieces” opens a six-piece inspector with both colours, descriptive captions and drag-to-rotate viewing. Illustrated fallback and promotion choices use the same designs.
 
 Drag the scene to orbit the camera; click a piece and destination to move. Scroll, pinch, or use the zoom buttons to adjust the distance. Top view and Reset view restore useful playing angles. The objective card names the actual goal and game phase of the current puzzle and tracks the remaining moves. Choose Random to mix all phases, or focus on Opening, Middlegame, or Endgame independently of difficulty. The selection persists between visits. Opening mode teaches development, central control, pawn breaks, and castling through named opening lines. All studies start on moves 2–5 with at least 30 pieces and finish by move 8. Goals describe strategic aims without naming a destination square or prescribing a piece. Explanations change at each player step; precise move guidance stays behind hints. Curated alternative lines are accepted with replies that follow the chosen branch. Gentle, Classic, and Grand contain one-, two-, and three-step plans respectively. Other legal moves are described as different plans and do not break the streak.
 
@@ -19,6 +21,8 @@ Tactical puzzles accept the source solution line and any immediate alternate che
 - `dist/app.js`: interaction, continuous session, local persistence, accessibility, audio.
 - `dist/collection.js`: game-phase filters and shuffled selection with shared visit history.
 - `dist/session.js`: chess puzzle state and validation.
+- `dist/concierge-pieces.js`: procedural three-dimensional Concierge Parade sculptures.
+- `dist/pieces.js`: matching illustrated fallback and promotion pieces.
 - `dist/set3d.js`: one Three.js scene with a physical board, original lathed and extruded pieces, lighting and shadows, orbit controls, raycast move input, and an interactive set display. Falls back to the original SVG pieces if WebGL is unavailable.
 - `dist/tactical-coach.js`: legal-position explanations and annotated review lines.
 - `dist/tactical-engine.js`: lazy Stockfish worker, bounded analysis, cancellation, and timeout handling.

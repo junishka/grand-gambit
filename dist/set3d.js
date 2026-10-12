@@ -1,56 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 
-const profile = (pts) => new THREE.LatheGeometry(pts.map(([x,y])=>new THREE.Vector2(x,y)),64);
-const baseProfile=[[0,0],[.54,0],[.62,.04],[.65,.12],[.64,.18],[.56,.23],[.56,.3],[.5,.35],[.46,.37]];
-const bodies={
- p:[[.43,.36],[.4,.43],[.31,.5],[.22,.67],[.19,.92],[.23,1.09],[.32,1.13],[.32,1.21],[.22,1.27],[0,1.27]],
- r:[[.46,.36],[.43,.46],[.32,.52],[.29,1.05],[.34,1.13],[.42,1.18],[.42,1.28],[.39,1.33],[.42,1.8],[0,1.8]],
- n:[[.46,.36],[.43,.44],[.36,.49],[.32,.57],[.33,.64],[0,.64]],
- b:[[.46,.36],[.42,.45],[.32,.53],[.22,.88],[.18,1.18],[.24,1.33],[.35,1.37],[.35,1.44],[.27,1.49],[0,1.49]],
- q:[[.46,.36],[.43,.46],[.31,.55],[.23,.88],[.18,1.18],[.22,1.45],[.34,1.48],[.34,1.57],[.27,1.65],[.36,1.86],[.46,2.1],[0,2.1]],
- k:[[.46,.36],[.43,.46],[.31,.55],[.23,.88],[.18,1.18],[.22,1.47],[.36,1.52],[.36,1.6],[.28,1.65],[.43,1.84],[.38,2.02],[.22,2.13],[0,2.13]]
-};
-const bodyMaterials={
- w:new THREE.MeshPhysicalMaterial({color:0xffedce,roughness:.24,metalness:.05,clearcoat:.75,clearcoatRoughness:.22}),
- b:new THREE.MeshPhysicalMaterial({color:0x682d52,roughness:.25,metalness:.08,clearcoat:.9,clearcoatRoughness:.2})
-};
-const gold=new THREE.MeshStandardMaterial({color:0xcaa159,metalness:.72,roughness:.27});
-const eye=new THREE.MeshStandardMaterial({color:0x221521,roughness:.3});
-function mesh(geometry,material,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;}
-function ring(parent,radius,y,tube=.026){const t=mesh(new THREE.TorusGeometry(radius,tube,8,64),gold,parent,0,y);t.rotation.x=Math.PI/2;return t;}
-function makePiece(type,color){
- const g=new THREE.Group(),m=bodyMaterials[color];
- mesh(profile(baseProfile),m,g);mesh(profile(bodies[type]),m,g);
- ring(g,.615,.19,.024);ring(g,.49,.355,.022);
- if(type==='p'){
-  mesh(new THREE.SphereGeometry(.34,40,24),m,g,0,1.53);ring(g,.31,1.18,.018);
- }else if(type==='r'){
-  ring(g,.39,1.34,.025);ring(g,.43,1.73,.022);
-  for(let i=0;i<6;i++){const a=i*Math.PI/3;const battlement=mesh(new THREE.BoxGeometry(.22,.26,.21),m,g,Math.sin(a)*.32,1.9,Math.cos(a)*.32);battlement.rotation.y=a;}
- }else if(type==='b'){
-  const head=new THREE.Group();g.add(head);head.position.y=1.47;
-  const geo=profile([[0,0],[.21,.03],[.31,.17],[.34,.3],[.29,.44],[.17,.6],[.045,.76],[0,.79]]);
-  mesh(geo,m,head);
-  // A dark, inset diagonal band creates the bishop's distinctive mitre slit.
-  const slit=mesh(new THREE.BoxGeometry(.065,.34,.027),color==='w'?new THREE.MeshStandardMaterial({color:0xb39b76}):new THREE.MeshStandardMaterial({color:0x31192e}),head,.02,.43,.302);slit.rotation.z=-.48;
-  mesh(new THREE.SphereGeometry(.075,20,12),gold,g,0,2.31);ring(g,.34,1.405,.02);
- }else if(type==='q'){
-  ring(g,.34,1.54,.025);ring(g,.4,2.02,.024);
-  for(let i=0;i<8;i++){const a=i*Math.PI/4;const x=Math.sin(a)*.4,z=Math.cos(a)*.4;mesh(new THREE.SphereGeometry(.072,20,14),gold,g,x,2.22,z);const spike=mesh(new THREE.ConeGeometry(.095,.27,18),m,g,x*.97,2.115,z*.97);spike.rotation.z=-Math.sin(a)*.25;spike.rotation.x=Math.cos(a)*.25;}
-  mesh(new THREE.SphereGeometry(.105,24,16),gold,g,0,2.26);
- }else if(type==='k'){
-  ring(g,.345,1.56,.025);ring(g,.32,2.07,.025);
-  mesh(new THREE.BoxGeometry(.15,.48,.15),m,g,0,2.34);mesh(new THREE.BoxGeometry(.43,.14,.15),m,g,0,2.4);
-  mesh(new THREE.BoxGeometry(.06,.35,.17),gold,g,0,2.34);mesh(new THREE.BoxGeometry(.3,.045,.17),gold,g,0,2.4);
- }else if(type==='n'){
-  const s=new THREE.Shape();s.moveTo(-.38,.6);s.bezierCurveTo(-.43,1.02,-.2,1.3,.1,1.55);s.lineTo(-.2,1.49);s.lineTo(-.43,1.58);s.lineTo(-.5,1.77);s.lineTo(-.19,2.12);s.lineTo(-.19,2.36);s.lineTo(.05,2.18);s.bezierCurveTo(.59,2.09,.64,1.62,.37,.62);s.closePath();
-  const horse=mesh(new THREE.ExtrudeGeometry(s,{depth:.34,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.08,bevelThickness:.08,curveSegments:24}),m,g,0,0,-.17);
-  mesh(new THREE.SphereGeometry(.048,16,12),eye,g,-.1,1.96,.267);mesh(new THREE.SphereGeometry(.048,16,12),eye,g,-.1,1.96,-.267);
-  for(let i=0;i<7;i++) {const yy=.92+i*.15;mesh(new THREE.SphereGeometry(.055,12,8),gold,g,.41+Math.sin(i*.4)*.065,yy,-.01);}
-  ring(g,.335,.61,.022);
- }
- return g;
-}
+import {makePiece,mesh,gold} from './concierge-pieces.js';
+
 const SQUARE_LIGHT=0x719c9e, SQUARE_DARK=0x244f54;
 const PIECE_SCALE=.45, BOARD_TOP=.14;
 function blockGeometry(width,depth,height,bevel=.06){
@@ -117,7 +68,7 @@ export class HouseSet {
   for(const square of squares){const p=chess.get(square);if(!p)continue;const code=p.color+p.type;let piece=this.pieces.get(square);if(piece?.userData.code!==code){if(piece)this.scene.remove(piece);piece=this.templates[code].clone(true);this.scene.add(piece);}
    piece.userData={square,code};piece.traverse(o=>{if(o.isMesh)o.userData.square=square;});const pos=squarePosition(square);
    if(!this.animations.has(piece))piece.position.set(pos.x,BOARD_TOP+(selected===square ? .10 : 0),pos.z);
-   piece.rotation.y=p.type==='n'?(p.color==='w'?-.22:Math.PI-.22):0;next.set(square,piece);
+   piece.rotation.y=p.color==='w'?0:Math.PI;next.set(square,piece);
   }
   for(const [square,piece]of this.pieces)if(!next.has(square)){this.scene.remove(piece);this.animations.delete(piece);}
   this.pieces=next;this.pickables=[...this.tiles.values(),...this.pieces.values()];
@@ -170,13 +121,19 @@ export class HouseSet {
   const time=performance.now();for(const [piece,a]of this.animations){const t=Math.min(1,(time-a.start)/280),e=1-Math.pow(1-t,3);piece.position.lerpVectors(a.from,a.to,e);piece.position.y+=Math.sin(t*Math.PI)*.28;if(t===1)this.animations.delete(piece);this.renderer.shadowMap.needsUpdate=true;}
   this.renderer.render(this.scene,this.camera);if(this.animations.size&&!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=0;this.draw();});
  }
- showInspector(container){
-  const r=new THREE.WebGLRenderer({alpha:true,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(container.clientWidth,280);r.setClearColor(0,0);r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.35;r.outputColorSpace=THREE.SRGBColorSpace;container.append(r.domElement);
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,container.clientWidth/280,.1,50);camera.position.set(0,2.2,7);camera.lookAt(0,1.1,0);scene.add(new THREE.HemisphereLight(0xffeed5,0x684657,2.5));const light=new THREE.DirectionalLight(0xffe8c5,5);light.position.set(-3,6,4);scene.add(light);const rim=new THREE.DirectionalLight(0xffadc3,3);rim.position.set(3,4,-3);scene.add(rim);
-  const group=new THREE.Group();scene.add(group);const ivory=makePiece('n','w'),plum=makePiece('k','b');ivory.position.x=-.78;plum.position.x=.78;group.add(ivory,plum);
-  const plinth=mesh(new THREE.CylinderGeometry(1.6,1.7,.18,64),gold,scene,0,-.1);let rotation=0,dragging=false,lastX=0,frame;
-  r.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;r.domElement.setPointerCapture(e.pointerId);});r.domElement.addEventListener('pointermove',e=>{if(dragging){rotation+=(e.clientX-lastX)*.013;lastX=e.clientX;}});r.domElement.addEventListener('pointerup',()=>dragging=false);
+ showInspector(container,type='p'){
+  const r=new THREE.WebGLRenderer({alpha:true,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.setClearColor(0,0);r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.35;r.outputColorSpace=THREE.SRGBColorSpace;container.append(r.domElement);
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.1,50);
+  scene.add(new THREE.HemisphereLight(0xffeed5,0x684657,2.5));const light=new THREE.DirectionalLight(0xffe8c5,5);light.position.set(-3,6,4);scene.add(light);const rim=new THREE.DirectionalLight(0xffadc3,3);rim.position.set(3,4,-3);scene.add(rim);
+  const group=new THREE.Group();scene.add(group);mesh(new THREE.CylinderGeometry(1.6,1.7,.18,64),gold,scene,0,-.1);
+  let rotation=0,dragging=false,lastX=0,frame;
+  const disposeGeometry=root=>root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});
+  const select=pieceType=>{disposeGeometry(group);group.clear();rotation=0;const ivory=makePiece(pieceType,'w'),plum=makePiece(pieceType,'b');ivory.position.x=-.78;plum.position.x=.78;group.add(ivory,plum);};select(type);
+  const resize=()=>{const width=container.clientWidth;if(!width)return;r.setSize(width,280);camera.aspect=width/280;const fit=Math.max(1,1.1/camera.aspect);camera.position.set(0,1.05+1.25*fit,6.5*fit);camera.lookAt(0,1.05,0);camera.updateProjectionMatrix();};
+  const observer=new ResizeObserver(resize);observer.observe(container);resize();
+  r.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;r.domElement.setPointerCapture(e.pointerId);});r.domElement.addEventListener('pointermove',e=>{if(dragging){rotation+=(e.clientX-lastX)*.013;lastX=e.clientX;}});r.domElement.addEventListener('pointerup',()=>dragging=false);r.domElement.addEventListener('pointercancel',()=>dragging=false);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const animate=()=>{if(!container.isConnected||!container.closest('dialog')?.open){cancelAnimationFrame(frame);r.dispose();scene.traverse(o=>{if(o.isMesh)o.geometry.dispose();});return;}if(!dragging&&!reduce)rotation+=.004;group.rotation.y=rotation;r.render(scene,camera);frame=requestAnimationFrame(animate);};animate();
+  const animate=()=>{if(!r.domElement.isConnected||!container.isConnected||!container.closest('dialog')?.open){cancelAnimationFrame(frame);observer.disconnect();disposeGeometry(scene);r.dispose();r.forceContextLoss();return;}if(!dragging&&!reduce)rotation+=.004;group.rotation.y=rotation;r.render(scene,camera);frame=requestAnimationFrame(animate);};animate();
+  return {select};
  }
 }

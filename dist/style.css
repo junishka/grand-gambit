@@ -157,3 +157,9 @@ dialog{width:min(560px,calc(100% - 32px))}
 @media(min-width:961px){
  .playing-room:has(.tactic-coach:not([hidden])){grid-template-columns:clamp(190px,17vw,230px) minmax(350px,1fr) clamp(270px,26vw,360px)}
 }
+.set-choices{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:18px 0 8px}
+.set-choices button{background:#f9e9d2;font-size:13px;padding:9px 3px;min-height:40px;border:1px solid #c9aa88;color:#70415c;border-radius:3px}
+.set-choices button[aria-pressed="true"]{background:#683850;color:#ffe9c8;border-color:#683850}
+.set-description{text-align:center;min-height:82px;margin-bottom:10px}.inspector-help{font-size:13px;line-height:1.6;text-align:center;color:#805268}
+@media(max-width:480px){.set-choices{grid-template-columns:repeat(3,1fr)}.set-description{min-height:112px}}
+@media(max-width:480px){dialog:has(#set-inspector) .modal-heading{font-size:32px;line-height:1.15}dialog:has(#set-inspector) .set-description{min-height:0}}
