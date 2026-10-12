@@ -42,8 +42,33 @@ export function explainOpeningAttempt(fen,uci,{focus='develop'}={}){
  else if('nb'.includes(move.piece))observation=`${move.san} moves your already developed ${names[move.piece]} again${move.to[1]===rank?', returning it to the back rank':''}.`;
  else if(move.piece==='p'&&opened)observation=`${move.san} opens a diagonal for your ${label(opened)}.`;
  else observation=`${move.san} moves your ${names[move.piece]} from ${move.from} to ${move.to}.`;
- const explain=(reason,summary,reply)=>({title:'A different opening plan.',summary,explanation:observation+' '+reason,line:[uci,...reply?[reply.from+reply.to+(reply.promotion||'')]:[]]});
- const alternative=()=>explain('That is a contribution to this opening idea, but this study follows a different prepared continuation. Your move has not been refuted; your streak is unchanged.',`${move.san} supports the opening idea. This study follows another plan; your move has not been refuted.`);
+ const explain=(reason,summary,reply,title=`After ${move.san}.`)=>({title,summary,explanation:observation+' '+reason,line:[uci,...reply?[reply.from+reply.to+(reply.promotion||'')]:[]]});
+ const alternative=()=>{
+  // Describe the actual change, not a verdict about an unanalysed continuation.
+  // Count changes for the whole position: a pawn move can uncover another piece.
+  const supported=centralPawns(after,color).find(p=>before.get(p.square)?.type==='p'&&before.get(p.square)?.color===color&&after.attackers(p.square,color).length>before.attackers(p.square,color).length);
+  const pressured=centralPawns(after,enemy).find(p=>before.get(p.square)?.color===enemy&&after.attackers(p.square,color).length>before.attackers(p.square,color).length);
+  const attacked=pieces(after).filter(p=>p.color===enemy&&p.type!=='k'&&after.attackers(p.square,color).includes(move.to)&&!before.attackers(p.square,color).includes(move.from));
+  const newControl=centre.filter(s=>after.attackers(s,color).length>before.attackers(s,color).length);
+  const blockedPawn=pieces(before).find(p=>p.color===color&&p.type==='p'&&after.get(p.square)?.type==='p'&&after.get(p.square)?.color===color&&'de'.includes(p.square[0])&&!before.get(move.to)&&p.square[0]+(Number(p.square[1])+(color==='w'?1:-1))===move.to);
+  const development=develops?`develops your ${names[move.piece]} and `:'';
+  let fact=observation,title=`Your ${names[move.piece]} on ${move.to}.`;
+  if(castles){fact=`${move.san} places your king on ${move.to} and brings the rook to ${move.isKingsideCastle()?'f':'d'}${rank}.`;title='King and rook together.';}
+  else if(move.captured){fact=`${move.san} captures the ${names[move.captured]} on ${move.to}${controlled.length?', while influencing '+join(controlled):''}.`;title='A capture in the opening.';}
+  else if(blockedPawn){fact=`${move.san} ${develops?'develops':'repositions'} your ${names[move.piece]}, but blocks your pawn on ${blockedPawn.square} from advancing.`;title='A blocked central pawn.';}
+  else if(supported){fact=`${move.san} ${development}adds a defender to your pawn on ${supported.square}.`;title='More support for your centre.';}
+  else if(pressured){fact=`${move.san} ${development}adds an attacker to the opposing pawn on ${pressured.square}.`;title='More pressure on the centre.';}
+  else if(develops&&controlled.length){fact=`${move.san} develops your ${names[move.piece]} to ${move.to}, controlling ${join(controlled)}.`;title=`Your ${names[move.piece]} joins the game.`;}
+  else if(attacked.length){fact=`${move.san} ${development}attacks the ${label(attacked[0])}.`;title=`Pressure on the ${names[attacked[0].type]}.`;}
+  else if(develops){fact=`${move.san} develops your ${names[move.piece]} to ${move.to}${controlled.length?', controlling '+join(controlled):''}.`;title=`Your ${names[move.piece]} joins the game.`;}
+  else if(opened){fact=`${move.san} opens a diagonal for your ${label(opened)}${newControl.length?' and adds control of '+join(newControl):''}.`;title='A route for your bishop.';}
+  else if(move.piece==='p'&&centre.includes(move.to)){fact=`${move.san} places a pawn on ${move.to}${controlled.length?', controlling '+join(controlled):''}.`;title='A pawn in the centre.';}
+  else if(newControl.length){fact=`${move.san} increases your influence over ${join(newControl)}${'nb'.includes(move.piece)?` by repositioning your ${names[move.piece]}`:''}.`;title='A change in central control.';}
+  const result=explain('',fact+' This alternative isn’t analysed.',null,title);
+  const developmentNote=backRank.length?` Your ${join(backRank.map(label))} still await development.`:'';
+  result.explanation=fact+developmentNote+' This move is outside the prepared lines. Your move has not been refuted by this check; your streak is unchanged. These observations are not a full evaluation.';
+  return result;
+ };
 
  // These replies are legal in the resulting position. Do not infer a forced
  // material loss from attack counts or pretend to perform an engine search.

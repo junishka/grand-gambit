@@ -5,7 +5,7 @@ import { phases, phaseLabels, puzzlePhase, puzzlePool, drawPuzzle, assembleColle
 import {Chess} from './vendor/chess.js';
 import {explainAttempt,explainLine} from './tactical-coach.js?v=brief-coach';
 import {TacticalEngine} from './tactical-engine.js';
-import {explainOpeningAttempt} from './opening-coach.js?v=brief-coach';
+import {explainOpeningAttempt} from './opening-coach.js?v=opening-consequences';
 
 const $=s=>document.querySelector(s);
 const STORAGE='grand-gambit-v1';
