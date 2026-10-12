@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {Chess} from '../dist/vendor/chess.js';
 import {PuzzleSession} from '../dist/session.js';
 import {explainOpeningAttempt} from '../dist/opening-coach.js';
 
 const studies=Object.values(JSON.parse(await readFile(new URL('../dist/openings.json',import.meta.url)))).flat();
 const explain=(id,uci,played=[])=>{
  const puzzle=studies.find(p=>p.id==='opening-study-'+id),session=new PuzzleSession(puzzle,played);
- return explainOpeningAttempt(session.chess.fen(),uci,puzzle.lesson.steps[session.ply/2]);
+ return explainOpeningAttempt(session.chess.fen(),uci,puzzle.lesson.steps[session.ply/2]).explanation;
 };
 
 assert.match(explain('first-knight','a2a3'),/a3.*knight on b1.*bishop on c1.*bishop on f1.*knight on g1.*no new knight or bishop/s);
@@ -26,7 +27,7 @@ assert.match(explain('scotch','b1c3',['d2d4','e5d4']),/pawn on d4 remains.*recov
 assert.match(explain('french-chain','g1h3',['e4e5','c7c5']),/no defender to your pawn on d4, which is under attack/);
 assert.match(explain('ruy-safety','b1c3'),/axb5.*taking your bishop on b5/);
 // A direct refutation is stated only when the opponent can actually play it.
-assert.match(explainOpeningAttempt('rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2','g2g4'),/Qh4#.*checkmate/);
+assert.match(explainOpeningAttempt('rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2','g2g4').explanation,/Qh4#.*checkmate/);
 
 // Exercise every rejected legal move, on every step of every supported branch.
 // The coach must inspect the restored position and never echo a goal or disclose
@@ -42,7 +43,12 @@ for(const puzzle of studies)for(const line of puzzle.variations){
    const uci=move.from+move.to+(move.promotion||'');
    if(accepted.has(uci))continue;
    assert.equal(session.attempt(uci).status,'different-plan');
-   const text=explainOpeningAttempt(session.chess.fen(),uci,step);
+   const advice=explainOpeningAttempt(session.chess.fen(),uci,step),text=advice.explanation;
+   assert.ok(advice.summary.split(/\s+/).length<=30,advice.summary);
+   assert.ok(advice.summary.startsWith(move.san+' '),advice.summary);
+   const review=new Chess(fen);
+   assert.equal(advice.line[0],uci);
+   for(const reviewed of advice.line)review.move({from:reviewed.slice(0,2),to:reviewed.slice(2,4),...(reviewed[4]?{promotion:reviewed[4]}:{})});
    assert.ok(text.startsWith(move.san+' '),text);
    assert.ok(!text.includes(step.description)&&!text.includes(step.explanation),text);
    assert.ok(!/undefined|null|NaN|A legal move, but a different plan/.test(text),text);

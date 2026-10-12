@@ -33,22 +33,24 @@ export function explainMove(fen,uci,{player,role='solution'}={}){
   move.captured?`${who} plays ${move.san}, capturing the ${names[move.captured]} ${move.isEnPassant()?'en passant':'on '+move.to}.`:
   `${who} plays ${move.san}, moving the ${piece} from ${move.from} to ${move.to}.`;
  if(move.promotion)text+=` The pawn becomes a ${names[move.promotion]}.`;
- if(chess.isCheckmate())return {move,fen:chess.fen(),text:text+' This is checkmate: the king is in check and there is no legal escape, block, or capture of the checking piece.',motif:'Checkmate'};
- if(chess.isStalemate())return {move,fen:chess.fen(),text:text+' This is stalemate: the king is not in check, but its side has no legal move. The game is drawn.',motif:'Stalemate'};
+ if(chess.isCheckmate())return {move,fen:chess.fen(),summary:`${move.san} is checkmate: the king has no legal escape from check.`,text:text+' This is checkmate: the king is in check and there is no legal escape, block, or capture of the checking piece.',motif:'Checkmate'};
+ if(chess.isStalemate())return {move,fen:chess.fen(),summary:`${move.san} is stalemate: no legal move, but no check. The game is drawn.`,text:text+' This is stalemate: the king is not in check, but its side has no legal move. The game is drawn.',motif:'Stalemate'};
+ let summary=text;
  let motif=move.promotion?'Promotion':move.captured?'Capture':'Improving the position';
  const enemy=pieces(chess).filter(p=>p.color!==move.color),king=enemy.find(p=>p.type==='k');
  if(chess.inCheck()){
   const attackers=chess.attackers(king.square,move.color);
   motif=attackers.length>1?'Double check':'Check';
   text+=attackers.length>1?' Two pieces give check at once; the king must move.':' The check requires an immediate answer before the opponent can carry on with another plan.';
+  summary=attackers.length>1?`${move.san} gives double check; only a king move can answer it.`:`${move.san} gives check, so the opponent must answer the threat to the king.`;
   const replies=chess.moves();if(replies.length===1)text+=` ${replies[0]} is the only legal reply.`;
  }
  const targets=enemy.filter(p=>p.type!=='p'&&chess.attackers(p.square,move.color).includes(move.to));
- if(targets.length>=2){motif='Double attack';text+=` From ${move.to}, the ${names[move.promotion||move.piece]} attacks ${join(targets.map(target))} at once.`;}
- const pinned=pin(chess,move);if(pinned){motif='Pin';text+=' '+pinned;}
+ if(targets.length>=2){motif='Double attack';text+=` From ${move.to}, the ${names[move.promotion||move.piece]} attacks ${join(targets.map(target))} at once.`;summary=`${move.san} attacks ${join(targets.slice(0,2).map(target))} at once.`;}
+ const pinned=pin(chess,move);if(pinned){motif='Pin';text+=' '+pinned;summary=pinned.replace('This pins',move.san+' pins').split(':')[0]+'.';}
  if(beforeCheck&&!chess.inCheck()&&!move.captured){text+=legalCount===1?' This was the only legal way to answer the check.':' This answers the check, so the king is no longer attacked.';}
  if(role==='solution'&&player&&move.color!==player&&!beforeCheck)text+=' This is the opponent’s reply in the puzzle; the next move shows how to continue against it.';
- return {move,fen:chess.fen(),text,motif};
+ return {move,fen:chess.fen(),text,summary,motif};
 }
 
 export function explainLine(fen,line,{player=new Chess(fen).turn(),role='solution'}={}){
@@ -71,7 +73,8 @@ export function explainLine(fen,line,{player=new Chess(fen).turn(),role='solutio
  let idea=tactic?`${tactic.motif}: ${tactic.text}`:first?.move.san.includes('+')?'Start with a check to make the opponent respond, then follow the forcing continuation.':
   steps.some(s=>s.move.color===player&&s.move.captured)?'Follow the captures and recaptures: the order of moves determines which pieces are left at the end.':
   'Follow each change in the position, including checks, threats, and the opponent’s replies.';
- return {fen,line,steps,gain,outcome,summary:outcome+' '+idea};
+ const keyMove=steps.find(s=>s.move.color===player&&['Double attack','Pin','Double check','Promotion'].includes(s.motif))||first;
+ return {fen,line,steps,gain,outcome,summary:keyMove?.summary||outcome,explanation:outcome+' '+idea};
 }
 
 function validLine(fen,line){
@@ -83,9 +86,9 @@ function validLine(fen,line){
 export function explainAttempt(fen,uci,{reference,attempted,goal}={}){
  const chess=new Chess(fen),player=chess.turn(),move=chess.move(moveObject(uci));
  // Terminal positions are exact, even when the engine cannot run.
- if(chess.isStalemate())return {title:'This lets the game end in a draw.',summary:`${move.san} leaves ${side(chess.turn())} with no legal move, but the king is not in check. That is stalemate, so it cannot achieve ${goal?.title?.toLowerCase().replace(/\.$/,'')||'the winning goal'}.`,line:[uci],penalize:true};
+ if(chess.isStalemate())return {title:'This lets the game end in a draw.',summary:`${move.san} causes stalemate: the opponent has no legal move, but is not in check.`,explanation:`${move.san} leaves ${side(chess.turn())} with no legal move, but the king is not in check. That is stalemate, so it cannot achieve ${goal?.title?.toLowerCase().replace(/\.$/,'')||'the winning goal'}.`,line:[uci],penalize:true};
  const mateReply=chess.moves({verbose:true}).find(m=>m.san.endsWith('#'));
- if(mateReply)return {title:'This allows checkmate.',summary:`After ${move.san}, ${side(chess.turn())} can play ${mateReply.san}. Your king is then in check with no legal escape. Check the opponent’s forcing replies before starting your own plan.`,line:[uci,mateReply.from+mateReply.to+(mateReply.promotion||'')],penalize:true};
+ if(mateReply)return {title:'This allows checkmate.',summary:`After ${move.san}, ${side(chess.turn())} can deliver checkmate with ${mateReply.san}.`,explanation:`After ${move.san}, ${side(chess.turn())} can play ${mateReply.san}. Your king is then in check with no legal escape. Check the opponent’s forcing replies before starting your own plan.`,line:[uci,mateReply.from+mateReply.to+(mateReply.promotion||'')],penalize:true};
  const line=validLine(fen,attempted?.pv?.[0]===uci?attempted.pv.slice(0,10):[uci]);
  const details=explainLine(fen,line,{player,role:'response'}),reply=details.steps[1];
  const a=attempted?.score,r=reference?.score;
@@ -104,5 +107,12 @@ export function explainAttempt(fen,uci,{reference,attempted,goal}={}){
   summary+=' '+reply.text;
   if(details.gain<0&&!losingMate)summary+=' '+details.outcome;
  }
- return {title,summary,line,penalize};
+ const explanation=summary;
+ summary=!attempted?'Analysis is unavailable. Your move has not been refuted; your streak is unchanged.':
+  !penalize?`${move.san} may be playable; this study follows another line. Your streak is unchanged.`:
+  losingMate?`${move.san} allows a forced mating line${reply?' beginning with '+reply.move.san:''} in the engine’s analysis.`:
+  slowerMate?`${move.san} still leads to mate, but the puzzle’s line gets there sooner.`:
+  reply?.move.captured&&details.gain<0?`${reply.move.san} captures your ${names[reply.move.captured]}; the exchanges shown cost you ${-details.gain} ${details.gain===-1?'point':'points'} of material.`:
+  reply?`${reply.move.san} reduces your advantage in the analysed line.`:'This move gives up part of your advantage in the engine’s analysis.';
+ return {title,summary,explanation,line,penalize};
 }

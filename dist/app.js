@@ -3,9 +3,9 @@ import { pieceSVG, names } from './pieces.js?v=concierge-parade';
 import { puzzleObjective } from './objective.js';
 import { phases, phaseLabels, puzzlePhase, puzzlePool, drawPuzzle, assembleCollections } from './collection.js';
 import {Chess} from './vendor/chess.js';
-import {explainAttempt,explainLine} from './tactical-coach.js';
+import {explainAttempt,explainLine} from './tactical-coach.js?v=brief-coach';
 import {TacticalEngine} from './tactical-engine.js';
-import {explainOpeningAttempt} from './opening-coach.js';
+import {explainOpeningAttempt} from './opening-coach.js?v=brief-coach';
 
 const $=s=>document.querySelector(s);
 const STORAGE='grand-gambit-v1';
@@ -136,8 +136,9 @@ function showCoach(data){
  $('#tactic-coach').hidden=false;$('#coach-title').textContent=data.title;
  $('#coach-summary').textContent=data.summary;$('#coach-summary').hidden=false;
  $('#coach-review').hidden=true;$('#coach-explore').hidden=false;
- $('#coach-explore').textContent=data.kind==='solution'?'Study the solution, move by move →':'Explore this reply on the board →';
- $('#coach-footnote').textContent=data.kind==='solution'?'Read at your own pace. Studying the line pauses the next puzzle.':'One analysed response. Other defences may also be possible.';
+ $('#coach-explore').textContent=data.kind==='solution'?'Study the solution, move by move →':data.line.length>1?'Explore this reply on the board →':'Explore your move on the board →';
+ $('#coach-footnote').hidden=true;
+ announce(data.title+' '+data.summary);
 }
 async function checkTacticalMove(uci){
  clearCoach();selected=null;locked=true;renderBoard();renderActions();
@@ -149,8 +150,7 @@ async function checkTacticalMove(uci){
  const result=explainAttempt(fen,uci,{...analysis,goal});locked=false;
  if(result.penalize){hadMistake=true;saved.streak=0;flashWrong(uci.slice(2,4));sound('wrong');}
  showCoach({...result,kind:'response',fen});
- if(!analysis)$('#coach-footnote').textContent='The engine could not finish. Only directly verified board facts are shown; no unverified penalty is applied.';
- feedback('The position is restored. Read the explanation, then try again.',result.penalize?'error':'');
+ feedback('Try again, or explore the reply.',result.penalize?'error':'');
  renderActions();persist();
 }
 function startCoachReview(){
@@ -160,8 +160,9 @@ function startCoachReview(){
  review={chess:new Chess(coachData.fen),ply:0,lastMove:null};
  $('#coach-explore').hidden=true;$('#coach-summary').hidden=true;$('#coach-review').hidden=false;
  $('#coach-return').textContent=coachData.kind==='solution'?'Return to the result':'Back to puzzle — try again';
- $('#coach-footnote').textContent=coachData.kind==='solution'?'The next puzzle is paused while you study.':'An illustrative response, not the puzzle’s solution. Returning restores your exact position.';
- setReviewPly(coachData.kind==='response'?1:0);
+ $('#coach-footnote').hidden=false;
+ $('#coach-footnote').textContent=coachData.kind==='solution'?'The next puzzle is paused while you study.':coachData.kind==='opening'?'Your opening position and streak are unchanged.':'One analysed line. Returning restores your position.';
+ setReviewPly(coachData.kind==='solution'?0:1);
 }
 function setReviewPly(ply){
  if(!review||!coachData)return;
@@ -170,7 +171,7 @@ function setReviewPly(ply){
  for(const uci of coachData.line.slice(0,review.ply))review.lastMove=review.chess.move(moveObject(uci));
  const step=coachData.details.steps[review.ply-1];
  $('#coach-progress').textContent=step?`Move ${review.ply} of ${coachData.line.length} · ${sideName(step.move.color)}: ${step.move.san}`:'The starting position';
- $('#coach-annotation').textContent=step?.text||(coachData.kind==='solution'?coachData.summary:'The position before your attempted move.');
+ $('#coach-annotation').textContent=step?(review.ply===1&&coachData.kind!=='solution'?coachData.explanation||step.text:step.text):(coachData.kind==='solution'?coachData.explanation||coachData.details.explanation:'The position before your attempted move.');
  $('#coach-prev').disabled=review.ply===0;$('#coach-next').disabled=review.ply===coachData.line.length;
  $('#turn-text').textContent='Review · '+sideName(review.chess.turn())+' to move';$('#turn-token').classList.toggle('black',review.chess.turn()==='b');
  $('#move-receipt').hidden=true;renderBoard(review.lastMove?.to);renderActions();
@@ -179,12 +180,17 @@ function setReviewPly(ply){
 function leaveCoachReview(){
  if(!review)return;
  review=null;updatePuzzleHeading();renderBoard();renderMoves();renderActions();
- $('#coach-review').hidden=true;$('#coach-explore').hidden=false;$('#coach-summary').hidden=false;
+ $('#coach-review').hidden=true;$('#coach-explore').hidden=false;$('#coach-summary').hidden=false;$('#coach-footnote').hidden=true;
  feedback(session.done?'The explanation stays here until you choose the next puzzle.':'Your original position is restored. Try another move.');
 }
 function makeMove(uci){
  const result=session.attempt(uci);
- if(result.status==='different-plan'){feedback(explainOpeningAttempt(session.chess.fen(),uci,puzzleObjective(session.puzzle,session.ply)));return;}
+ if(result.status==='different-plan'){
+  clearCoach();selected=null;renderBoard();
+  const fen=session.chess.fen();
+  showCoach({...explainOpeningAttempt(fen,uci,puzzleObjective(session.puzzle,session.ply)),kind:'opening',fen});
+  feedback('Your position is unchanged. Try another move.');return;
+ }
  if(result.status==='incorrect'){
   checkTacticalMove(uci);return;
  }
@@ -200,7 +206,7 @@ function playReply(){
  if(session.done){locked=false;complete();return;}
  const reply=session.reply();locked=false;
  if(reply){const remaining=Math.ceil((session.puzzle.moves.length-session.ply)/2);$('#objective-progress').textContent=`${sideName(session.player)} to move · ${remaining} ${remaining===1?'move':'moves'} remaining`;lastMove=reply;renderBoard(reply.to);renderMoves();sound(reply.captured?'capture':'move');announce(`Opponent plays ${reply.san}. Your move.`);}
- if(session.done)complete();else{if(session.puzzle.lesson){showInitialNote();feedback(session.puzzle.lesson.steps[Math.floor(session.ply/2)-1].explanation,'success');}else feedback(explainLine(session.puzzle.fen,session.played).steps.at(-2).text,'success');renderActions();persist();}
+ if(session.done)complete();else{if(session.puzzle.lesson){showInitialNote();feedback(session.puzzle.lesson.steps[Math.floor(session.ply/2)-1].explanation,'success');}else feedback(explainLine(session.puzzle.fen,session.played).steps.at(-2).summary,'success');renderActions();persist();}
 }
 function complete({restore=false}={}){
  locked=false;selected=null;renderBoard();renderMoves();renderActions();
@@ -214,7 +220,7 @@ function complete({restore=false}={}){
   sound('success');$('.board-column').classList.add('celebrate');later(()=>$('.board-column').classList.remove('celebrate'),1200);
  }
  feedback(session.puzzle.lesson?session.puzzle.lesson.steps.at(-1).explanation:revealed?'The full continuation is yours to study.':assisted?'Solved, with a little help from the house.':hadMistake?'Solved. A little persistence pays off.':'Beautifully done. A small triumph.','success');persist();
- if(!session.puzzle.lesson)showCoach({kind:'solution',title:'Why the continuation works',summary:explainLine(session.puzzle.fen,session.played).summary,fen:session.puzzle.fen,line:[...session.played]});
+ if(!session.puzzle.lesson){const explanation=explainLine(session.puzzle.fen,session.played);showCoach({kind:'solution',title:'Why the continuation works',summary:explanation.summary,explanation:explanation.explanation,fen:session.puzzle.fen,line:[...session.played]});}
  if(saved.auto&&!revealed)startAdvance();
 }
 function startAdvance(){

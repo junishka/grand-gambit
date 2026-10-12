@@ -14,9 +14,12 @@ let steps=0;
 for(const puzzle of Object.values(library).flat()){
  const explanation=explainLine(puzzle.fen,puzzle.moves);
  assert.equal(explanation.steps.length,puzzle.moves.length);
+ assert.ok(explanation.summary.split(/\s+/).length<=30,explanation.summary);
+ assert.ok(explanation.explanation.length>=explanation.summary.length);
  for(const step of explanation.steps){
   const chess=new Chess(step.before);chess.move(moveObject(step.uci));
   assert.equal(step.fen,chess.fen());assert.ok(step.text.length>35);
+  assert.ok(step.summary.split(/\s+/).length<=30,step.summary);
   if(step.motif==='Checkmate')assert.ok(chess.isCheckmate());
   if(step.motif==='Stalemate')assert.ok(chess.isStalemate());steps++;
  }
@@ -29,6 +32,7 @@ assert.equal(explainMove('4k3/7q/8/3N4/8/8/8/K7 w - - 0 1','d5f6').motif,'Double
 assert.equal(explainMove('4k3/4n3/8/8/8/8/8/K3R3 w - - 0 1','e1e2').motif,'Pin');
 const quiet=new Chess().fen();
 assert.equal(explainAttempt(quiet,'e2e4').penalize,false);
+assert.match(explainAttempt(quiet,'e2e4').summary,/unavailable.*not been refuted.*streak is unchanged/);
 assert.equal(explainAttempt(quiet,'e2e4',{reference:{score:{kind:'cp',value:45}},attempted:{score:{kind:'cp',value:39},pv:['e2e4','e7e5']}}).penalize,false);
 assert.equal(parseEngineInfo('info depth 15 score cp 20 lowerbound pv e2e4'),null);
 assert.deepEqual(parseEngineInfo('info depth 15 score mate -2 pv e2e4 e7e5').score,{kind:'mate',value:-2});
@@ -54,6 +58,8 @@ try{
  const explanation=explainAttempt(fen,'d2d1',result);
  assert.ok(explanation.penalize,JSON.stringify(result));assert.ok(explanation.line.length>1);
  assert.match(explanation.summary,/queen/);
+ assert.ok(explanation.summary.split(/\s+/).length<=30);
+ assert.ok(explanation.explanation.length>explanation.summary.length);
  const session=new PuzzleSession({fen,moves:['d2c3']});
  session.attempt('d2d1');const before=session.chess.fen();explainLine(fen,explanation.line);assert.equal(session.chess.fen(),before);
  console.log('Real engine refutation:',explanation.summary);
