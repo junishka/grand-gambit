@@ -68,7 +68,8 @@ export class HouseSet {
   for(const square of squares){const p=chess.get(square);if(!p)continue;const code=p.color+p.type;let piece=this.pieces.get(square);if(piece?.userData.code!==code){if(piece)this.scene.remove(piece);piece=this.templates[code].clone(true);this.scene.add(piece);}
    piece.userData={square,code};piece.traverse(o=>{if(o.isMesh)o.userData.square=square;});const pos=squarePosition(square);
    if(!this.animations.has(piece))piece.position.set(pos.x,BOARD_TOP+(selected===square ? .10 : 0),pos.z);
-   piece.rotation.y=p.color==='w'?0:Math.PI;next.set(square,piece);
+   // Faces look across the board at the opponent; the horse model's nose points along -X.
+   piece.rotation.y=p.type==='n'?(p.color==='w'?-Math.PI/2:Math.PI/2):(p.color==='w'?Math.PI:0);next.set(square,piece);
   }
   for(const [square,piece]of this.pieces)if(!next.has(square)){this.scene.remove(piece);this.animations.delete(piece);}
   this.pieces=next;this.pickables=[...this.tiles.values(),...this.pieces.values()];
