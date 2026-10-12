@@ -259,14 +259,49 @@ function replay(){
 }
 function skip(){if(locked&&revealed)return;if(!session.done){saved.streak=0;saved.skipped++;}nextPuzzle();}
 function flip(){if(!session)return;flipped=!flipped;renderBoard();persist();toast('A fresh perspective.');}
-function openModal(html){$('#modal-content').innerHTML=html;$('#modal').showModal();}
+function openModal(html,{guide=false}={}){
+ const modal=$('#modal'),content=$('#modal-content');
+ content.innerHTML=html;modal.classList.toggle('guide-modal',guide);
+ const heading=content.querySelector('h2');if(heading){heading.id='modal-title';modal.setAttribute('aria-labelledby','modal-title');}
+ modal.showModal();content.scrollTop=0;
+}
 function closeModal(){$('#modal').close();}
 function choosePromotion(from,to){
  openModal(`<p class="modal-eyebrow">A WELL-EARNED PROMOTION</p><h2 class="modal-heading">A grand new role.</h2><p class="modal-copy" style="text-align:center">Choose a piece for your pawn.</p><div class="promotion-options">${['q','r','b','n'].map(t=>`<button class="promotion-option" data-promote="${t}" aria-label="Promote to ${names[t]}">${pieceSVG(t,session.player,'promote-'+t)}</button>`).join('')}</div>`);
  $('#modal-content').querySelectorAll('[data-promote]').forEach(button=>button.addEventListener('click',()=>{closeModal();makeMove(from+to+button.dataset.promote);}));
 }
 function guide(){
- openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the move for the goal.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Tactical puzzles ask for a winning continuation. Opening studies start in the first few moves and guide you through development, central play, and king safety. Find moves that serve the strategic goal on the card. Several lessons support alternative lines. Hints can identify a piece or destination if you need help. Your opponent replies automatically. In tactical puzzles, an immediate alternate checkmate is also accepted. The bellboy pawns wear Zero’s pencil moustache; the braided pastry queen is inspired by Agatha. “Meet the pieces” introduces the entire Concierge Parade.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Choose Random to mix all game phases, or focus on Opening, Middlegame, or Endgame at your chosen difficulty. The first hint names and highlights the piece to move. The next hint shows its destination. With “Keep them coming” on, a new puzzle arrives after each solve: ten seconds for openings, fifteen for tactics. Studying a solution pauses the countdown.</p></div><p class="modal-copy">If a tactical move misses the continuation, the house checks an opponent’s reply and explains what it changes. Explore the reply on the board, or study a solution one move at a time. Short analysis can miss ideas; an unrefuted alternative keeps your streak intact. A first-try solve without hints extends your streak. Hints, confirmed mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
+ openModal(`
+  <p class="modal-eyebrow">A NOTE FROM THE CONCIERGE</p>
+  <h2 class="modal-heading">A few good moves.</h2>
+  <p class="guide-intro">Your quick guide to the playing room.</p>
+  <ol class="guide-cards">
+   <li>
+    <div class="guide-art guide-goal-art" aria-hidden="true"><span>YOUR GOAL</span><strong>Win a rook.</strong>${pieceSVG('r','b','guide-rook')}</div>
+    <div class="guide-card-copy"><h3><span>01</span> Read the goal</h3><p>The card tells you what to achieve. Your colour is shown above the board.</p></div>
+   </li>
+   <li>
+    <div class="guide-art" aria-hidden="true"><div class="guide-mini-board">${Array.from({length:9},(_,i)=>`<span class="guide-tile${i===8?' guide-origin':i===1?' guide-destination':''}">${i===8?pieceSVG('n','w','guide-knight'):''}</span>`).join('')}<svg class="guide-move-arrow" viewBox="0 0 96 96"><path d="M80 63V16H49m7-6-7 6 7 6"/></svg></div></div>
+    <div class="guide-card-copy"><h3><span>02</span> Make your move</h3><p>Click a piece, then a marked square. Your opponent replies automatically.</p></div>
+   </li>
+   <li>
+    <div class="guide-art guide-review-art" aria-hidden="true"><span class="guide-explore-label">Explore the reply</span><div class="guide-playback"><span>←</span><i></i><i></i><i></i><span>→</span></div><span class="guide-review-caption">One move at a time</span></div>
+    <div class="guide-card-copy"><h3><span>03</span> See why it works</h3><p>Tap <strong>Explore</strong> to walk through a reply. Return to try your puzzle again.</p></div>
+   </li>
+  </ol>
+  <div class="guide-tools">
+   <section><h3><span aria-hidden="true">✧</span> Need a nudge?</h3><div class="guide-hint-steps"><span><b>1</b> Your piece</span><span aria-hidden="true">→</span><span><b>2</b> Its destination</span></div><p>Ask once to highlight the piece. Ask again to reveal its square.</p></section>
+   <section><h3><span aria-hidden="true">↔</span> Find your favourite view</h3><p><strong>Drag</strong> to turn the board. <br><strong>Scroll or pinch</strong> to zoom. <br><strong>Top view</strong> looks straight down.</p></section>
+  </div>
+  <details class="guide-details"><summary>Puzzles, timing & your streak <span aria-hidden="true">+</span></summary><div class="guide-detail-content">
+   <section><h3>Choose your chapter</h3><p><strong>Opening</strong> teaches a plan. <strong>Middlegame</strong> and <strong>Endgame</strong> test tactics. <strong>Random</strong> mixes all three. Choose your difficulty on the left.</p></section>
+   <section><h3>Take your time</h3><p>“Keep them coming” advances after <strong>10 seconds</strong> for openings or <strong>15 seconds</strong> for tactics. Exploring a tactical solution pauses the countdown.</p></section>
+   <section><h3>A little winning streak</h3><p>Solve first try without hints to extend it. Hints, confirmed mistakes, and skips reset it. Unrefuted alternatives keep it intact; revealed solutions are practice.</p></section>
+   <p class="guide-analysis-note">Opening studies follow prepared plans. Short tactical analysis can miss ideas; a different move is not automatically a mistake.</p>
+  </div></details>
+  <div class="keyboard-shortcuts" aria-label="Keyboard shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span></div>
+  <button class="primary-button modal-primary" id="begin-playing">Let’s play <span aria-hidden="true">→</span></button>
+ `,{guide:true});
  $('#begin-playing').addEventListener('click',closeModal);
 }
 function guestbook(){
