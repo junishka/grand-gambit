@@ -250,7 +250,7 @@ function replay(){
  clearCoach();
  cancelTimers();assisted=true;hintLevel=0;revealed=false;hadMistake=false;locked=false;selected=null;session=new PuzzleSession(session.puzzle);lastMove={from:session.puzzle.setup.slice(0,2),to:session.puzzle.setup.slice(2,4)};
  // A replay is practice: it cannot inflate the solve count or streak.
- counted=true;showInitialNote();renderBoard();renderMoves();renderActions();feedback('Once more, for the pleasure of it. This is a practice replay.');persist();
+ counted=true;updatePuzzleHeading();showInitialNote();renderBoard();renderMoves();renderActions();feedback('Once more, for the pleasure of it. This is a practice replay.');persist();
 }
 function skip(){if(locked&&revealed)return;if(!session.done){saved.streak=0;saved.skipped++;}nextPuzzle();}
 function flip(){if(!session)return;flipped=!flipped;renderBoard();persist();toast('A fresh perspective.');}
