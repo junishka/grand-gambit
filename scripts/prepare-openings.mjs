@@ -172,7 +172,7 @@ for(const [level,entries] of Object.entries(lessons))output[level]=entries.map(e
  const moves=variations[0];
  if(entry.steps.length!==Math.ceil(moves.length/2))throw new Error('Missing lesson step: '+entry.id);
  return {id:'opening-study-'+entry.id,fen,moves,variations,themes:['opening'],setup:last.from+last.to+(last.promotion||''),
-  lesson:{name:names[entry.id]||entry.name,steps:plans[entry.id].map(key=>goals[key]),summary:summaries[entry.id]||entry.summary,setupSan:entry.setup,lineSan:entry.line,variationSans}};
+  lesson:{name:names[entry.id]||entry.name,steps:plans[entry.id].map(key=>({...goals[key],focus:key})),summary:summaries[entry.id]||entry.summary,setupSan:entry.setup,lineSan:entry.line,variationSans}};
 });
 fs.writeFileSync(new URL('../dist/openings.json',import.meta.url),JSON.stringify(output));
 console.log('Prepared guided openings:',Object.fromEntries(Object.entries(output).map(([k,v])=>[k,v.length])));

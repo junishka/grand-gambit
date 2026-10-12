@@ -5,6 +5,7 @@ import { phases, phaseLabels, puzzlePhase, puzzlePool, drawPuzzle, assembleColle
 import {Chess} from './vendor/chess.js';
 import {explainAttempt,explainLine} from './tactical-coach.js';
 import {TacticalEngine} from './tactical-engine.js';
+import {explainOpeningAttempt} from './opening-coach.js';
 
 const $=s=>document.querySelector(s);
 const STORAGE='grand-gambit-v1';
@@ -183,7 +184,7 @@ function leaveCoachReview(){
 }
 function makeMove(uci){
  const result=session.attempt(uci);
- if(result.status==='different-plan'){feedback('A legal move, but a different plan. '+puzzleObjective(session.puzzle,session.ply).description);return;}
+ if(result.status==='different-plan'){feedback(explainOpeningAttempt(session.chess.fen(),uci,puzzleObjective(session.puzzle,session.ply)));return;}
  if(result.status==='incorrect'){
   checkTacticalMove(uci);return;
  }
@@ -218,7 +219,7 @@ function complete({restore=false}={}){
 }
 function startAdvance(){
  clearTimeout(advanceTimer);if(!session?.done||revealed||review||!saved.auto)return;
- let remaining=session.puzzle.lesson?5:15;
+ let remaining=session.puzzle.lesson?10:15;
  const tick=()=>{if(!saved.auto||!session.done||revealed)return;if($('#modal').open){advanceTimer=setTimeout(tick,1000);return;}
   $('#next-button').innerHTML=`Next puzzle in ${remaining}s <span>→</span>`;
   if(remaining--===0){nextPuzzle();return;}advanceTimer=setTimeout(tick,1000);
@@ -260,7 +261,7 @@ function choosePromotion(from,to){
  $('#modal-content').querySelectorAll('[data-promote]').forEach(button=>button.addEventListener('click',()=>{closeModal();makeMove(from+to+button.dataset.promote);}));
 }
 function guide(){
- openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the move for the goal.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Tactical puzzles ask for a winning continuation. Opening studies start in the first few moves and guide you through development, central play, and king safety. Find moves that serve the strategic goal on the card. Several lessons support alternative lines. Hints can identify a piece or destination if you need help. Your opponent replies automatically. In tactical puzzles, an immediate alternate checkmate is also accepted. The bellboy pawns wear Zero’s pencil moustache; the braided pastry queen is inspired by Agatha. “Meet the pieces” introduces the entire Concierge Parade.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Choose Random to mix all game phases, or focus on Opening, Middlegame, or Endgame at your chosen difficulty. Hints reveal the idea, then the piece, then the square. With “Keep them coming” on, a new puzzle arrives after each solve: five seconds for openings, fifteen for tactics. Studying a solution pauses the countdown.</p></div><p class="modal-copy">If a tactical move misses the continuation, the house checks an opponent’s reply and explains what it changes. Explore the reply on the board, or study a solution one move at a time. Short analysis can miss ideas; an unrefuted alternative keeps your streak intact. A first-try solve without hints extends your streak. Hints, confirmed mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
+ openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the move for the goal.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Tactical puzzles ask for a winning continuation. Opening studies start in the first few moves and guide you through development, central play, and king safety. Find moves that serve the strategic goal on the card. Several lessons support alternative lines. Hints can identify a piece or destination if you need help. Your opponent replies automatically. In tactical puzzles, an immediate alternate checkmate is also accepted. The bellboy pawns wear Zero’s pencil moustache; the braided pastry queen is inspired by Agatha. “Meet the pieces” introduces the entire Concierge Parade.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Choose Random to mix all game phases, or focus on Opening, Middlegame, or Endgame at your chosen difficulty. Hints reveal the idea, then the piece, then the square. With “Keep them coming” on, a new puzzle arrives after each solve: ten seconds for openings, fifteen for tactics. Studying a solution pauses the countdown.</p></div><p class="modal-copy">If a tactical move misses the continuation, the house checks an opponent’s reply and explains what it changes. Explore the reply on the board, or study a solution one move at a time. Short analysis can miss ideas; an unrefuted alternative keeps your streak intact. A first-try solve without hints extends your streak. Hints, confirmed mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
  $('#begin-playing').addEventListener('click',closeModal);
 }
 function guestbook(){
@@ -316,7 +317,7 @@ document.addEventListener('keydown',event=>{if($('#modal').open||event.ctrlKey||
 async function init(){
  renderSettings();renderStats();
  try{
-  const responses=await Promise.all([fetch('./puzzles.json'),fetch('./openings.json')]);if(responses.some(response=>!response.ok))throw new Error('Puzzle collection could not be loaded');
+  const responses=await Promise.all([fetch('./puzzles.json'),fetch('./openings.json?v=opening-feedback')]);if(responses.some(response=>!response.ok))throw new Error('Puzzle collection could not be loaded');
   const [tactics,openings]=await Promise.all(responses.map(response=>response.json()));library=assembleCollections(tactics,openings);
   for(const [level,puzzles] of Object.entries(library)){const valid=new Set(puzzles.map(p=>p.id));saved.seen[level]=saved.seen[level].filter(id=>valid.has(id));}
   const active=saved.active,puzzle=active&&puzzlePool(library[saved.level],saved.phase).find(p=>p.id===active.id);
