@@ -83,6 +83,35 @@ function validLine(fen,line){
  return valid;
 }
 
+// Explain observable events in the legal continuation. A lower engine score
+// alone is not evidence for a particular threat, lost piece, or forced move.
+function replyConsequence(details,player){
+ const reply=details.steps[1];
+ if(!reply)return {title:'The reply is incomplete.',summary:'The analysis returned no playable reply to explain. Its evaluation alone does not show a concrete tactical consequence.'};
+ const move=reply.move,board=new Chess(reply.fen),before=new Chess(reply.before),enemy=other(player);
+ const losses=details.steps.slice(1).filter(s=>s.move.color===enemy&&s.move.captured);
+ const capture=losses.sort((a,b)=>values[b.move.captured]-values[a.move.captured])[0];
+ const promotion=details.steps.find(s=>s.move.color===enemy&&s.move.promotion);
+ if(details.gain<0&&capture){
+  if(capture===reply)return {title:`Your ${names[move.captured]} is captured.`,summary:`${move.san} captures your ${names[move.captured]}; the exchanges shown cost you ${-details.gain} ${details.gain===-1?'point':'points'} of material.`};
+  return {title:`A later capture of your ${names[capture.move.captured]}.`,summary:board.inCheck()?`${move.san} checks your king; later in this line, ${capture.move.san} captures your ${names[capture.move.captured]} on ${capture.move.to}.`:`After ${move.san}, ${capture.move.san} later captures your ${names[capture.move.captured]} on ${capture.move.to} in this line.`};
+ }
+ if(promotion)return {title:'The opposing pawn promotes.',summary:`${move.san} starts a line where ${promotion.move.san} promotes the opponent’s pawn to a ${names[promotion.move.promotion]}.`};
+ if(['Double attack','Pin'].includes(reply.motif))return {title:reply.motif==='Pin'?'Your piece is pinned.':'Two pieces come under attack.',summary:reply.summary};
+ if(board.inCheck()){
+  const evasions=board.moves({verbose:true});
+  return {title:'A check interrupts your plan.',summary:evasions.length===1?`${move.san} checks your king; ${evasions[0].san} is your only legal reply.`:evasions.every(m=>m.piece==='k')?`${move.san} checks your king. You must move the king; the check cannot be blocked or the checking piece captured.`:`${move.san} checks your king, so you must answer the check before carrying on with your plan.`};
+ }
+ const attackers=before.attackers(move.from,player);
+ if(attackers.length&&!board.isAttacked(move.to,player)&&move.piece!=='p')return {title:`The ${names[move.piece]} escapes attack.`,summary:`${move.san} moves the ${names[move.piece]} out of attack from your ${names[before.get(attackers[0]).type]} on ${attackers[0]}.`};
+ const threatened=pieces(board).filter(p=>p.color===player&&p.type!=='k'&&board.attackers(p.square,enemy).includes(move.to)&&!before.attackers(p.square,enemy).includes(move.from)).sort((a,b)=>values[b.type]-values[a.type])[0];
+ if(threatened)return {title:`A threat to your ${names[threatened.type]}.`,summary:`${move.san} attacks your ${names[threatened.type]} on ${threatened.square}${move.captured?` while capturing your ${names[move.captured]} on ${move.to}`:''}.`};
+ const defended=pieces(board).filter(p=>p.color===enemy&&p.type!=='k'&&before.get(p.square)?.color===enemy&&before.isAttacked(p.square,player)&&board.attackers(p.square,enemy).includes(move.to)&&board.attackers(p.square,enemy).length>before.attackers(p.square,enemy).length).sort((a,b)=>values[b.type]-values[a.type])[0];
+ if(defended)return {title:'The target gains a defender.',summary:`${move.san} adds a defender to the ${names[defended.type]} on ${defended.square}, which your pieces were attacking.`};
+ if(move.captured)return {title:'The opponent answers with a capture.',summary:`${move.san} captures your ${names[move.captured]} on ${move.to}. The shown exchanges ${details.gain>0?`still gain you ${details.gain} material ${details.gain===1?'point':'points'}`:'do not change the material balance'}.`};
+ return {title:'A quieter reply to examine.',summary:`${move.san} moves the ${names[move.piece]} from ${move.from} to ${move.to}. No clear tactical consequence is established by this short line.`};
+}
+
 export function explainAttempt(fen,uci,{reference,attempted,goal}={}){
  const chess=new Chess(fen),player=chess.turn(),move=chess.move(moveObject(uci));
  // Terminal positions are exact, even when the engine cannot run.
@@ -97,22 +126,12 @@ export function explainAttempt(fen,uci,{reference,attempted,goal}={}){
  const lostMate=r?.kind==='mate'&&r.value>0&&a?.kind==='cp'&&a.value<200;
  const drop=r?.kind==='cp'&&a?.kind==='cp'&&r.value-a.value>=150;
  const penalize=!!(losingMate||slowerMate||lostMate||drop);
- let title=losingMate?'This gives the opponent a mating attack.':slowerMate?'There is a quicker mate.':penalize&&reply?.move.captured&&details.gain<0?`The opponent can take your ${names[reply.move.captured]}.`:penalize?'The opponent has a stronger reply.':'A different continuation.';
- let summary=!attempted?'The chess analysis is unavailable, so this move has not been refuted. The exercise follows a selected line; your streak is unchanged.':
-  !penalize?`Quick analysis does not establish a clear tactical refutation of ${move.san}. It may be playable; this exercise follows a selected continuation. Your streak is unchanged.`:
-  losingMate?`After ${move.san}, the engine finds a forced mating line for ${side(other(player))}.`:
-  slowerMate?`${move.san} still leads to mate in the checked line, but the puzzle’s continuation forces it sooner. Look for a more forcing move.`:
-  `After ${move.san}, the opponent can answer with ${reply?.move.san||'a stronger defence'}. This gives up part of the advantage found in the puzzle’s continuation.`;
- if(reply){
-  summary+=' '+reply.text;
-  if(details.gain<0&&!losingMate)summary+=' '+details.outcome;
- }
- const explanation=summary;
- summary=!attempted?'Analysis is unavailable. Your move has not been refuted; your streak is unchanged.':
-  !penalize?`${move.san} may be playable; this study follows another line. Your streak is unchanged.`:
-  losingMate?`${move.san} allows a forced mating line${reply?' beginning with '+reply.move.san:''} in the engine’s analysis.`:
-  slowerMate?`${move.san} still leads to mate, but the puzzle’s line gets there sooner.`:
-  reply?.move.captured&&details.gain<0?`${reply.move.san} captures your ${names[reply.move.captured]}; the exchanges shown cost you ${-details.gain} ${details.gain===-1?'point':'points'} of material.`:
-  reply?`${reply.move.san} reduces your advantage in the analysed line.`:'This move gives up part of your advantage in the engine’s analysis.';
+ const consequence=replyConsequence(details,player),mate=details.steps.find(s=>s.motif==='Checkmate'&&s.move.color!==player);
+ const title=!attempted?'Analysis is unavailable.':!penalize?'No clear refutation found.':losingMate?'This allows a mating attack.':slowerMate?'There is a quicker mate.':consequence.title;
+ const summary=!attempted?'Analysis is unavailable. Your move has not been refuted; your streak is unchanged.':
+  losingMate?mate?`${reply.move.san} starts the reply; ${mate.move.san} delivers checkmate at the end of the shown line.`:`After ${move.san}, the engine finds mate in ${-a.value} for ${side(other(player))}${reply?', starting with '+reply.move.san:''}.`:
+  slowerMate?`${move.san} leads to mate in ${a.value} in the engine’s line; the puzzle’s move gives mate in ${r.value}.`:
+  consequence.summary;
+ const explanation=summary+(reply?' '+reply.text:'')+' '+details.outcome+' '+(!attempted?'This move has not been evaluated.':!penalize?'Quick analysis has not refuted your move; your streak is unchanged.':lostMate?'The short search no longer finds the mating finish available in the puzzle’s line.':'The engine prefers the puzzle’s continuation. This is one analysed reply, not proof that every continuation fails.');
  return {title,summary,explanation,line,penalize};
 }

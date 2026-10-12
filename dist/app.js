@@ -3,7 +3,7 @@ import { pieceSVG, names } from './pieces.js?v=concierge-parade';
 import { puzzleObjective } from './objective.js';
 import { phases, phaseLabels, puzzlePhase, puzzlePool, drawPuzzle, assembleCollections } from './collection.js';
 import {Chess} from './vendor/chess.js';
-import {explainAttempt,explainLine} from './tactical-coach.js?v=brief-coach';
+import {explainAttempt,explainLine} from './tactical-coach.js?v=concrete-replies';
 import {TacticalEngine} from './tactical-engine.js';
 import {explainOpeningAttempt} from './opening-coach.js?v=opening-consequences';
 
@@ -23,7 +23,6 @@ const levelLabels={gentle:'A GENTLE STROLL',classic:'A LITTLE INTRIGUE',grand:'T
 const phaseDescriptions={random:'Every chapter of the game.',opening:'Development, central play & king safety.',middlegame:'Tactics in the thick of play.',endgame:'Fewer pieces. A precise finish.'};
 const paceDescriptions={gentle:'A welcoming collection of discoveries.',classic:'A satisfying spot of calculation.',grand:'For the delightfully determined.'};
 const themeNames={mateIn1:'Mate in one',mateIn2:'Mate in two',mateIn3:'Mate in three',mateIn4:'Mate in four',fork:'A fork',pin:'A pin',skewer:'A skewer',discoveredAttack:'A discovered attack',doubleCheck:'A double check',deflection:'A deflection',attraction:'An attraction',backRankMate:'A back-rank mate',hangingPiece:'An unprotected piece',promotion:'A promotion',sacrifice:'A sacrifice',quietMove:'A quiet move',endgame:'An endgame',crushing:'A winning advantage'};
-const themeHints={mateIn1:'The king has very few places to go. Look for a check that closes every exit.',mateIn2:'Look for a forcing move that sets up checkmate on your next turn.',mateIn3:'There is a forced mate in three. Begin with the checks and calculate each reply.',fork:'One piece may be able to threaten two things at once.',pin:'Look for a defender that cannot safely leave its post.',skewer:'A valuable piece may be shielding another target behind it.',discoveredAttack:'Move one piece to uncover a threat from another.',doubleCheck:'Two checks at once leave the king very few choices.',deflection:'Can a defender be persuaded to abandon an important square?',attraction:'The opposing king or queen can be drawn onto an unfortunate square.',backRankMate:'Look along the back rank. The king’s own pawns may be its prison.',hangingPiece:'An opposing piece is less protected than it appears.',promotion:'One pawn has grand ambitions. Look for a path to promotion.',sacrifice:'The strongest continuation may begin by giving something away.',quietMove:'A quiet move can carry a very loud threat.',endgame:'Activity matters. Look for a forcing way to improve your position.'};
 const priority=['mateIn1','mateIn2','mateIn3','mateIn4','backRankMate','doubleCheck','fork','pin','skewer','discoveredAttack','deflection','attraction','promotion','hangingPiece','sacrifice','quietMove','endgame'];
 const mainTheme=()=>priority.find(t=>session.puzzle.themes.includes(t))||'crushing';
 const sideName=color=>color==='w'?'White':'Black';
@@ -31,7 +30,7 @@ const uciOf=m=>m.from+m.to+(m.promotion||'');
 function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn();},ms);timers.add(id);return id;}
 function cancelTimers(){for(const id of timers)clearTimeout(id);timers.clear();clearTimeout(advanceTimer);advanceTimer=null;}
 function persist(){
- if(session)saved.active={id:session.puzzle.id,played:session.played,assisted,hadMistake,revealed,counted,hintLevel,flipped,round};
+ if(session)saved.active={id:session.puzzle.id,played:session.played,assisted,hadMistake,revealed,counted,hintLevel,hintVersion:2,flipped,round};
  try{localStorage.setItem(STORAGE,JSON.stringify(saved));}catch{$('.saved-note').textContent='Progress stays here while this tab is open.';}
  renderStats();
 }
@@ -58,7 +57,7 @@ function renderBoard(arrival=null){
  const position=review?.chess||session.chess,displayLastMove=review?review.lastMove:lastMove;
  const previousFocus=document.activeElement?.dataset.square;
  const moves=selected&&session.isPlayerTurn&&!locked&&!review?position.moves({square:selected,verbose:true}):[];
- const fromHint=hintLevel>=2&&!session.done&&!review?session.expected?.slice(0,2):null,toHint=hintLevel>=3&&!session.done&&!review?session.expected?.slice(2,4):null;
+ const fromHint=hintLevel>=1&&!session.done&&!review?session.expected?.slice(0,2):null,toHint=hintLevel>=2&&!session.done&&!review?session.expected?.slice(2,4):null;
  const squares=boardSquares();
  if(!focusedSquare)focusedSquare=squares.find(s=>position.get(s)?.color===session.player)||squares[0];
  $('#board').innerHTML=squares.map(square=>{
@@ -83,7 +82,7 @@ function renderActions(){
  const done=session.done;
  $('#hint-button').hidden=done||revealed;$('#next-button').hidden=!done;$('#skip-button').hidden=done;$('#solution-button').hidden=done||revealed;$('#replay-button').hidden=!done;
  $('#hint-button').disabled=locked||!!review||!session.isPlayerTurn;$('#solution-button').disabled=locked||!!review;
- $('#hint-label').textContent=hintLevel===0?'A small hint':hintLevel===1?'A little more help':hintLevel===2?'Show the square':'The move is marked';
+ $('#hint-label').textContent=hintLevel===0?'Which piece?':hintLevel===1?'Show its destination':'The move is marked';
 }
 function showInitialNote(){
  const goal=puzzleObjective(session.puzzle,session.ply);
@@ -233,11 +232,11 @@ function startAdvance(){
 }
 function hint(){
  if(!session?.isPlayerTurn||locked||review)return;
- assisted=true;saved.streak=0;hintLevel=Math.min(3,hintLevel+1);
+ clearCoach();assisted=true;saved.streak=0;hintLevel=Math.min(2,hintLevel+1);
  const from=session.expected.slice(0,2),to=session.expected.slice(2,4),piece=session.chess.get(from);
- if(hintLevel===1)feedback(session.puzzle.lesson?puzzleObjective(session.puzzle,session.ply).hint:session.ply>0?'Consider the forcing moves: checks, captures, and immediate threats.':themeHints[mainTheme()]||'Look first for checks, captures, and threats. A forcing move is waiting.');
- if(hintLevel===2){selected=from;feedback(`Your ${names[piece.type]} on ${from} has an important role.`);}
- if(hintLevel===3){selected=from;feedback(`Move your ${names[piece.type]} from ${from} to ${to}${session.expected[4]?`, promoting to a ${names[session.expected[4]]}`:''}.`);}
+ selected=from;
+ if(hintLevel===1)feedback(`Move your ${names[piece.type]} on ${from}. Choose where it should go.`);
+ if(hintLevel===2)feedback(`Move your ${names[piece.type]} from ${from} to ${to}${session.expected[4]?`, promoting to a ${names[session.expected[4]]}`:''}.`);
  renderBoard();renderActions();persist();
 }
 function reveal(){
@@ -267,7 +266,7 @@ function choosePromotion(from,to){
  $('#modal-content').querySelectorAll('[data-promote]').forEach(button=>button.addEventListener('click',()=>{closeModal();makeMove(from+to+button.dataset.promote);}));
 }
 function guide(){
- openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the move for the goal.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Tactical puzzles ask for a winning continuation. Opening studies start in the first few moves and guide you through development, central play, and king safety. Find moves that serve the strategic goal on the card. Several lessons support alternative lines. Hints can identify a piece or destination if you need help. Your opponent replies automatically. In tactical puzzles, an immediate alternate checkmate is also accepted. The bellboy pawns wear Zero’s pencil moustache; the braided pastry queen is inspired by Agatha. “Meet the pieces” introduces the entire Concierge Parade.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Choose Random to mix all game phases, or focus on Opening, Middlegame, or Endgame at your chosen difficulty. Hints reveal the idea, then the piece, then the square. With “Keep them coming” on, a new puzzle arrives after each solve: ten seconds for openings, fifteen for tactics. Studying a solution pauses the countdown.</p></div><p class="modal-copy">If a tactical move misses the continuation, the house checks an opponent’s reply and explains what it changes. Explore the reply on the board, or study a solution one move at a time. Short analysis can miss ideas; an unrefuted alternative keeps your streak intact. A first-try solve without hints extends your streak. Hints, confirmed mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
+ openModal(`<p class="modal-eyebrow">THE HOUSE RULES</p><h2 class="modal-heading">Take your seat.</h2><div class="guide-step"><span>01</span><p><strong>Find the move for the goal.</strong>You play the side shown above the board. The highlighted squares show the opponent’s last move. Click a piece, then its destination square to move. Drag anywhere on the board to change the camera angle. Scroll or pinch to zoom. The Top view and Reset view controls restore familiar angles.</p></div><div class="guide-step"><span>02</span><p><strong>Follow the little plot.</strong>Tactical puzzles ask for a winning continuation. Opening studies start in the first few moves and guide you through development, central play, and king safety. Find moves that serve the strategic goal on the card. Several lessons support alternative lines. Hints can identify a piece or destination if you need help. Your opponent replies automatically. In tactical puzzles, an immediate alternate checkmate is also accepted. The bellboy pawns wear Zero’s pencil moustache; the braided pastry queen is inspired by Agatha. “Meet the pieces” introduces the entire Concierge Parade.</p></div><div class="guide-step"><span>03</span><p><strong>Make yourself at home.</strong>Choose Random to mix all game phases, or focus on Opening, Middlegame, or Endgame at your chosen difficulty. The first hint names and highlights the piece to move. The next hint shows its destination. With “Keep them coming” on, a new puzzle arrives after each solve: ten seconds for openings, fifteen for tactics. Studying a solution pauses the countdown.</p></div><p class="modal-copy">If a tactical move misses the continuation, the house checks an opponent’s reply and explains what it changes. Explore the reply on the board, or study a solution one move at a time. Short analysis can miss ideas; an unrefuted alternative keeps your streak intact. A first-try solve without hints extends your streak. Hints, confirmed mistakes, and skips reset it. Viewing a solution is practice and doesn’t count as a solve.</p><div class="keyboard-shortcuts"><span><kbd>H</kbd> Hint</span><span><kbd>F</kbd> Flip</span><span><kbd>N</kbd> Next</span><span><kbd>↑ ↓ ← →</kbd> Board</span></div><button class="primary-button modal-primary" id="begin-playing">Very well. Let’s play. <span>→</span></button>`);
  $('#begin-playing').addEventListener('click',closeModal);
 }
 function guestbook(){
@@ -328,7 +327,7 @@ async function init(){
   for(const [level,puzzles] of Object.entries(library)){const valid=new Set(puzzles.map(p=>p.id));saved.seen[level]=saved.seen[level].filter(id=>valid.has(id));}
   const active=saved.active,puzzle=active&&puzzlePool(library[saved.level],saved.phase).find(p=>p.id===active.id);
   if(puzzle){
-   try{session=new PuzzleSession(puzzle,active.played||[]);assisted=!!active.assisted;hadMistake=!!active.hadMistake;revealed=!!active.revealed;counted=!!active.counted;hintLevel=active.hintLevel||0;flipped=!!active.flipped;round=active.round||saved.visits||1;lastMove=session.played.length?moveObject(session.played.at(-1)):moveObject(puzzle.setup);
+   try{session=new PuzzleSession(puzzle,active.played||[]);assisted=!!active.assisted;hadMistake=!!active.hadMistake;revealed=!!active.revealed;counted=!!active.counted;hintLevel=Math.max(0,Math.min(2,(active.hintLevel||0)-(active.hintVersion===2?0:1)));flipped=!!active.flipped;round=active.round||saved.visits||1;lastMove=session.played.length?moveObject(session.played.at(-1)):moveObject(puzzle.setup);
     updatePuzzleHeading();showInitialNote();renderBoard();renderMoves();renderActions();
     if(session.done)complete({restore:true});else if(revealed){locked=true;const step=()=>{if(session.puzzle.lesson&&session.isPlayerTurn)showInitialNote();const move=session.revealStep();lastMove=move;renderBoard(move?.to);renderMoves();persist();if(session.done)complete();else later(step,900);};later(step,700);}else if(!session.isPlayerTurn){locked=true;renderActions();feedback('Your opponent is considering…','busy');later(playReply,650);}else feedback('Welcome back. Your next good move awaits.');
    }catch{saved.active=null;nextPuzzle({initial:true});}

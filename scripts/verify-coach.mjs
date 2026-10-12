@@ -37,6 +37,27 @@ assert.equal(explainAttempt(quiet,'e2e4',{reference:{score:{kind:'cp',value:45}}
 assert.equal(parseEngineInfo('info depth 15 score cp 20 lowerbound pv e2e4'),null);
 assert.deepEqual(parseEngineInfo('info depth 15 score mate -2 pv e2e4 e7e5').score,{kind:'mate',value:-2});
 
+// Scores select the feedback path; every claimed event must also be visible in
+// the supplied legal line. A score drop alone must never invent a refutation.
+const response=(fen,pv)=>{
+ const chess=new Chess(fen);for(const uci of pv)chess.move(moveObject(uci));
+ const result=explainAttempt(fen,pv[0],{reference:{score:{kind:'cp',value:500}},attempted:{score:{kind:'cp',value:100},pv}});
+ assert.deepEqual(result.line,pv);assert.ok(result.penalize);
+ assert.ok(result.summary.split(/\s+/).length<=30,result.summary);
+ assert.ok(!/reduces your advantage|gives up part of/.test(result.summary));
+ return result;
+};
+assert.match(response('2r1k3/8/8/8/8/8/3Q4/4K3 w - - 0 1',['d2d3','c8c1','e1f2']).summary,/Rc1\+ checks your king.*answer the check/);
+assert.match(response('2r1k3/8/8/8/8/8/3Q4/B3K3 w - - 0 1',['d2d3','c8c1','e1f2','c1a1']).summary,/Rc1\+ checks your king.*Rxa1 captures your bishop on a1/);
+assert.match(response('4k3/8/7q/8/8/8/P7/K6R w - - 0 1',['a2a3','h6g6']).summary,/Qg6.*queen out of attack from your rook on h1/);
+assert.match(response('4k3/8/8/8/3n4/8/P6Q/K4R2 w - - 0 1',['a2a3','d4f3']).summary,/Nf3 attacks your queen on h2/);
+assert.match(response('4k3/2q5/8/8/8/8/P7/K1R5 w - - 0 1',['a2a3','e8d7']).summary,/Kd7 adds a defender to the queen on c7/);
+assert.match(response('4r2k/8/8/8/8/8/P3N3/4K3 w - - 0 1',['a2a3','e8e7']).summary,/Re7 pins the knight on e2 to the king on e1/);
+assert.match(response('4k3/8/8/8/8/8/P6p/K7 w - - 0 1',['a2a3','h2h1q']).summary,/h1=Q\+.*promotes.*queen/);
+assert.match(response(quiet,['e2e4','e7e5']).summary,/No clear tactical consequence is established/);
+const incomplete=explainAttempt(quiet,'e2e4',{reference:{score:{kind:'cp',value:500}},attempted:{score:{kind:'cp',value:100},pv:['e2e4','a8a1']}});
+assert.deepEqual(incomplete.line,['e2e4']);assert.match(incomplete.summary,/no playable reply/);
+
 // Exercise the bundled, real engine through the same UCI adapter as the browser.
 const directory=fs.mkdtempSync(path.join(os.tmpdir(),'gambit-engine-'));
 const enginePath=path.join(directory,'stockfish-19-lite-single.cjs');
